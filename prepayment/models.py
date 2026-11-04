@@ -1,6 +1,7 @@
 from django.db import models
-from guide.models import ImprestAccount, Status, Document, PrepaidDest, ExpenseCode, ObtainMethod, ExpenseCategory
-from limits.models import PurchaseJustification
+from guide.models import Contractor, ImprestAccount, Status, Document, PrepaidDest, ExpenseCode, ObtainMethod, ExpenseCategory
+import limits
+from limits.models import PurchaseJustification, PurchaseLimit
 from request.models import Request
 from integration.models import WC07POrder, Prepayment as iPrepayment
 from accounts import settings
@@ -323,6 +324,10 @@ class AdvanceReportItem (models.Model):
 
     # Тип пункта авансового отчета
     itemType = models.SmallIntegerField(db_column="item_type", blank=False, null=False)
+
+    purchase_method = models.CharField("Способ закупки", max_length=20, null=True, choices=[(m.value, m.label) for m in PurchaseLimit.Method if m != PurchaseLimit.Method.ALL ])
+
+    contractor = models.ForeignKey(Contractor, on_delete=models.CASCADE, verbose_name="Контрагент", null=True)
 
     class Meta:
         db_table = 'advance_report_item'

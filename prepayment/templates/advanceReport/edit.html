@@ -1,4 +1,5 @@
 {% extends 'main/base.html' %}
+{% load widget_tweaks %}
 
 {% block title %}
   Авансовый отчет
@@ -46,12 +47,13 @@
     {% comment %} {{ attachments.errors }} {% endcomment %}
     {{ attachments.non_field_errors }}
 
-    <input type="hidden" name="id" value="{{ form.id.value }}" />
+    {{ form.id.as_hidden }}
+    {% comment %} <input type="hidden" name="id" value="{{ form.id.value }}" /> {% endcomment %}
     <input id="mission-days" type="hidden" value="{{ form.instance.days|default_if_none:'' }}" />
 
     <input id="action" type="hidden" name="action">
-    <input type="hidden" class="approve-date" name="{{ form.approveDate.name }}" value="{{ form.approveDate.value|default_if_none:'' }}" />
-    <input type="hidden" class="approve-action-date" name="{{ form.approveActionDate.name }}" value="{{ form.approveActionDate.value|default_if_none:'' }}" />
+    {{ form.approveDate|add_class:'approve-date'|attr:'type:hidden' }}
+    {{ form.approveActionDate|add_class:'approve-action-date'|attr:'type:hidden' }}
     <input type="hidden" name="lockLevel" value="{{ lockLevel|default_if_none:'0' }}" />
 
     <div class="row g-1 mt-1">

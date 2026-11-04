@@ -1,336 +1,184 @@
-{% load prepayment_extras %}
 {% load widget_tweaks %}
-<table class="table table-bordered table-sm text-center" style="font-size: 0.7em;">
-  <thead>
-    <tr>
-      <th scope="col" rowspan="2" style="width:3%;">№ п/п</th>
-      <th scope="col" rowspan="1" colspan="2" style="width:5%;">Документ, подтверждающий произведенные расходы</th>
-      <th scope="col" rowspan="2" style="width:10%;">Наименование документа</th>
-      <th scope="col" rowspan="2" style="width:10%;">Наименование расхода</th>
-      <th scope="col" rowspan="2" style="width:10%;">Номенклатура</th>
-      {% if itemType == 0 %}
-        <th scope="col" rowspan="2" style="width:5%;">Количество дней</th>
-      {% endif %}
-      <th scope="col" rowspan="1" colspan="3">Сумма расхода по отчету работника</th>
-      {% if itemType == 3 or itemType == 4 %}
-        <th scope="col" rowspan="2" style="width:5%;">Шифр счет-фактура</th>
-      {% endif %}
-      {% if itemType == 2 or itemType == 3 or itemType == 4 or itemType == 5 %}
-        <th scope="col" rowspan="2" style="width:2%;"></th>
-      {% endif %}
-      <th scope="col" rowspan="2" style="width:2%;"></th>
-    </tr>
-    <tr>
-      <th scope="col" rowspan="1" style="width: 7%">Дата</th>
-      <th scope="col" rowspan="1" style="width: 7%">Номер</th>
-      <th scope="col" rowspan="1" style="width: 7%">в валюте</th>
-      <th scope="col" rowspan="1" style="width: 7%">в руб. коп.</th>
-      <th scope="col" rowspan="1" style="width: 7%">в т.ч. НДС</th>
-    </tr>
-  </thead>
-
-  <tbody class="{{ items.prefix }}-container">
-
-    <tr class="col-num-row">
-      {% if itemType == 0 or itemType == 3 or itemType == 4 %}
-        {% for i in 'x'|rjust:'10'|make_list %}
-          <td>{{ forloop.counter}}</td>
-        {% endfor %}
-      {% else %}
-        {% for i in 'x'|rjust:'9'|make_list %}
-          <td>{{ forloop.counter }}</td>
-        {% endfor %}
-      {% endif %}
-      <td/>
-      {% if itemType|stringformat:'s' in '2345' %}
-        <td/>
-      {% endif %}
-    </tr>
-
-    {{ items.management_form }}
-    {% for item in items %}
-
-      {% if itemType == 2 %}
-        {% include 'advanceReport/inventoryModal.html' with itemType=itemType item=item lockLevel=lockLevel %}
-      {% endif %}
-
-      <tr id="{{ item.prefix }}" class="{{ items.prefix }}-form" style="{% if item.DELETE.value %} display:none {% endif %}">
-        {% if itemType == 2 %}
-          {{ item.inventoryItems.management_form }}
-
-          {% for inventoryItem in item.inventoryItems|forms_deleted %}
-            {{ inventoryItem.id }}
-            <input type="hidden" name="{{ inventoryItem.DELETE.html_name }}" id="{{ inventoryItem.DELETE.auto_id }}" value="{{ inventoryItem.DELETE.value|default_if_none:'' }}" />
-          {% endfor %}
+{% with item_type=itemType|stringformat:'s' is_accountant=items.form_kwargs.accounting %}
+  <table class="table table-bordered table-sm text-center"
+         style="font-size: 0.7em">
+    <thead>
+      <tr>
+        <th scope="col" rowspan="2" style="width:2%;">№ п/п</th>
+        <th scope="col" colspan="2" style="width:5%;">Документ, подтверждающий произведенные расходы</th>
+        <th scope="col" rowspan="2" style="width:8%;">Наименование документа</th>
+        <th scope="col" rowspan="2" style="width:8%;">Наименование расхода</th>
+        {% if item_type in '23' %}
+          <th scope="col" rowspan="2" style="width:10%;">Контрагент</th>
+          <th scope="col" rowspan="2" style="width:5%;">Способ выплаты</th>
         {% endif %}
-
-        {{ item.id }}
-        <input type="hidden" name="{{ item.DELETE.html_name }}" id="{{ item.DELETE.auto_id }}" value="{{ item.DELETE.value|default_if_none:'' }}"/>
-        <input type="hidden" name="{{ item.itemType.html_name }}" class="item-type" value="{{ itemType }}" />
-        {% if lockLevel %}
-          <input type="hidden" name="{{ item.expenseCategory.html_name }}" value="{{ item.expenseCategory.value|default_if_none:'' }}"/>
-          <input type="hidden" name="{{ item.approveDocument.html_name }}" value="{{ item.approveDocument.value|default_if_none:'' }}"/>
+        <th scope="col" rowspan="2" style="width:8%;">Номенклатура</th>
+        {% if item_type == '0' %}
+          <th scope="col" rowspan="2" style="width:5%;">Количество дней</th>
         {% endif %}
-
-        {% if itemType == 2 or itemType == 3 or itemType == 4 %}
-          <input type="hidden" name="{{ item.sypherDate.html_name }}" class="sypher-date" value="{{ item.sypherDate.value|default_if_none:'' }}" />
-          <input type="hidden" name="{{ item.comment.html_name }}" class="comment" value="{{ item.comment.value|default_if_none:'' }}" />
-          {% if itemType == 3 or itemType == 4 %}
-            {% if itemType == 3 %}
-              <input type="hidden" name="{{ item.bankCommission.html_name }}" class="bank-commission" value="{{ item.bankCommission.value|default_if_none:'' }}" />
-              <input type="hidden" name="{{ item.service1Sum.html_name }}" class="service-1-sum-rub" value="{{ item.service1Sum.value|default_if_none:'' }}" />
-              <input type="hidden" name="{{ item.service1VAT.html_name }}" class="service-1-sum-vat" value="{{ item.service1VAT.value|default_if_none:'' }}" />
-              <input type="hidden" name="{{ item.service2Sum.html_name }}" class="service-2-sum-rub" value="{{ item.service2Sum.value|default_if_none:'' }}" />
-              <input type="hidden" name="{{ item.service2VAT.html_name }}" class="service-2-sum-vat" value="{{ item.service2VAT.value|default_if_none:'' }}" />
-            {% endif %}
-            <input type="hidden" name="{{ item.account.html_name }}" class="account" value="{{ item.account.value|default_if_none:'' }}" />
-            <input type="hidden" name="{{ item.kau1.html_name }}" class="kau-1" value="{{ item.kau1.value|default_if_none:'' }}" />
-            <input type="hidden" name="{{ item.kau2.html_name }}" class="kau-2" value="{{ item.kau2.value|default_if_none:'' }}" />
-            <input type="hidden" name="{{ item.extra.html_name }}" class="extra" value="{{ item.extra.value|default_if_none:'' }}" />
-          {% endif %}
-          {% if itemType == 2 %}
-            <input type="hidden" name="{{ item.route.html_name }}" class="route" value="{{ item.route.value|default_if_none:'' }}" />
-            <input type="hidden" name="{{ item.invoiceCode.html_name }}" class="sypher-num" value="{{ item.invoiceCode.value|zfillIfNotNone:5|default_if_none:'' }}" />
-          {% endif %}
+        <th scope="col" colspan="3" style="background-color: beige;">Сумма расхода по отчету работника</th>
+        {% if item_type in '34' %}
+          <th scope="col" rowspan="2" style="width:5%;">Шифр счет-фактура</th>
         {% endif %}
-        {% if itemType == 5 %}
-          <input type="hidden" name="{{ item.poType.html_name }}" class="poType" value="{{ item.poType.value|default_if_none:'' }}" />
-          <input type="hidden" name="{{ item.poGroup.html_name }}" class="poGroup" value="{{ item.poGroup.value|default_if_none:'' }}" />
-
-          <input type="hidden" name="{{ item.comment.html_name }}" class="comment" value="{{ item.comment.value|default_if_none:'' }}" />
-          <input type="hidden" name="{{ item.route.html_name }}" class="route" value="{{ item.route.value|default_if_none:'' }}" />
-          <input type="hidden" name="{{ item.service1Sum.html_name }}" class="service-sum" value="{{ item.service1Sum.value|default_if_none:'' }}" />
-          <input type="hidden" name="{{ item.service1VAT.html_name }}" class="service-vat" value="{{ item.service1VAT.value|default_if_none:'' }}" />
-          <input type="hidden" name="{{ item.materialSum.html_name }}" class="material-sum" value="{{ item.materialSum.value|default_if_none:'' }}" />
-          <input type="hidden" name="{{ item.materialVAT.html_name }}" class="material-vat" value="{{ item.materialVAT.value|default_if_none:'' }}" />
-          <input type="hidden" name="{{ item.oilSum.html_name }}" class="oil-sum" value="{{ item.oilSum.value|default_if_none:'' }}" />
-          <input type="hidden" name="{{ item.oilVAT.html_name }}" class="oil-vat" value="{{ item.oilVAT.value|default_if_none:'' }}" />
-          <input type="hidden" name="{{ item.partSum.html_name }}" class="part-sum" value="{{ item.partSum.value|default_if_none:'' }}" />
-          <input type="hidden" name="{{ item.partVAT.html_name }}" class="part-vat" value="{{ item.partVAT.value|default_if_none:'' }}" />
+        {% if item_type in '2345' %}
+          <th scope="col" rowspan="2" style="width:1%;"></th>
         {% endif %}
-
-        <td>
-          <p class="text-center m-0" style="font-size: 1.4em;">{{ forloop.counter }}</p>
-        </td>
-        <td>
-          <input type="text" class="form-control form-control-sm datepeeker doc-date" name="{{ item.approveDocDate.html_name }}" value="{{ item.approveDocDate.value|default_if_none:'' }}" autocomplete="off" {% if lockLevel %}readonly{% endif %}/>
-        </td>
-        <td>
-          <input type="text" class="form-control form-control-sm doc-num" name="{{ item.approveDocNum.html_name }}" value="{{ item.approveDocNum.value|default_if_none:'' }}" autocomplete="off" {% if lockLevel %}readonly{% endif %}/>
-        </td>
-        <td>
-          {% comment %} {% if lockLevel %}
-            <input type="text" class="form-control form-control-sm" value="{{ item.instance.approveDocument.name|default_if_none:'' }}" readonly/>
-          {% else %} {% endcomment %}
-            {{ item.approveDocument|add_class:'form-control form-select form-select-sm approve-doc' }}
-          {% comment %} {% endif %} {% endcomment %}
-        </td>
-        <td>
-          {% comment %} {% if lockLevel %} {% endcomment %}
-            {% comment %} <input type="text" class="form-control form-control-sm" name="{{ item.expenseCategory.html_name }}" value="{{ item.expenseCategory.value|default_if_none:'' }}" autocomplete="off" readonly/> {% endcomment %}
-          {% comment %} {% else %} {% endcomment %}
-            {{ item.expenseCategory|add_class:'form-control form-select form-select-sm' }}
-          {% comment %} {% endif %} {% endcomment %}
-        </td>
-        <td>
-          <input type="text" class="form-control form-control-sm" name="{{ item.nomenclature.html_name }}" value="{{ item.nomenclature.value|default_if_none:'' }}" autocomplete="off" {% if lockLevel %}readonly{% endif %}/>
-        </td>
-        {% if itemType == 0 %}
-          <td>
-            <input type="text" class="form-control form-control-sm" name="{{ item.daysCount.html_name }}" value="{{ item.daysCount.value|default_if_none:'' }}" autocomplete="off" {% if lockLevel %}readonly{% endif %}/>
-          </td>
-        {% endif %}
-        <td>
-          <input type="text" class="form-control form-control-sm expense-sum expense-sum-currency" name="{{ item.expenseSumCurrency.html_name }}" value="{{ item.expenseSumCurrency.value|default_if_none:'' }}" autocomplete="off" {% if lockLevel or disableCurrency|default:False%}readonly{% endif %}/>
-        </td>
-        <td>
-          <input type="text" class="form-control form-control-sm expense-sum expense-sum-rub" name="{{ item.expenseSumRub.html_name }}" value="{{ item.expenseSumRub.value|default_if_none:'' }}" autocomplete="off" {% if lockLevel %}readonly{% endif %}/>
-        </td>
-        <td>
-          <input type="text" class="form-control form-control-sm expense-sum expense-sum-vat" name="{{ item.expenseSumVAT.html_name }}" value="{{ item.expenseSumVAT.value|default_if_none:'' }}" autocomplete="off" {% if lockLevel %}readonly{% endif %}/>
-        </td>
-        {% if itemType == 3 or itemType == 4 %}
-          <td>
-            <input type="text" class="form-control form-control-sm sypher-num" name="{{ item.invoiceCode.html_name }}" value="{{ item.invoiceCode.value|zfillIfNotNone:5|default_if_none:'' }}" autocomplete="off" {% if lockLevel %}readonly{% endif %}/>
-          </td>
-        {% endif %}
-        {% if itemType == 2 or itemType == 3 or itemType == 4 or itemType == 5 %}
-          <td>
-            {% comment %} {% if not lockLevel %} {% endcomment %}
-              <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#{% if itemType == 2 %}{{ item.prefix }}-modal{% elif itemType == 3 %}serviceModal{% elif itemType == 4 %}presentationModal{% elif itemType == 5 %}purchaseOrderModal{% endif %} ">...</button>
-            {% comment %} {% endif %} {% endcomment %}
-          </td>
-        {% endif %}
-        <td>
-          {% if not lockLevel %}
-            <button type="button" class="btn btn-sm btn-outline-danger row-delete"><i class="fa-duotone fa-trash"></i></button>
-          {% endif %}
-        </td>
+        <th scope="col" rowspan="2" style="width:1%;"></th>
       </tr>
-      {% if itemType != 1 %}
-         {% if items.form_kwargs.accounting %} {% comment %} or itemType == 2 {% endcomment %}
-          <tr class="{{ item.prefix }}" data-parent-id="{{ item.prefix }}" style="{% if item.DELETE.value %} display:none {% endif %}">
-            <td colspan="2" class="text-end">
-              {% if not lockLevel %}
-
-                {% if items.form_kwargs.accounting %}
-                  {% comment %} {% if itemType != 2 %} {% endcomment %}
-                    <button class="btn btn-sm btn-outline-primary h-100 btn-add-entity-row" data-prefix="{{ item.entities.prefix }}">Заполнить</button>
-                  {% comment %} {% endif %} {% endcomment %}
-                  {% comment %} {% if itemType == 2 %} {% endcomment %}
-                    {% comment %} <button class="btn btn-sm btn-outline-primary h-100 btn-add-entity-row" data-prefix="{{ item.inventoryItems.prefix }}-entity">Заполнить</button> {% endcomment %}
-                  {% comment %} {% endif %} {% endcomment %}
-                {% else %}
-                  {% comment %} {% if itemType == 2 %}
-                    <button class="btn btn-sm btn-outline-primary h-100 btn-add-entity-row" data-prefix="{{ item.inventoryItems.prefix }}">Добавить</button>
-                  {% endif %} {% endcomment %}
-                {% endif %}
-              
-                {% endif %}
+      <tr>
+        <th scope="col" style="width:5%">Дата</th>
+        <th scope="col" style="width:5%">Номер</th>
+        <th scope="col" style="width:5%; background-color: beige;">в валюте</th>
+        <th scope="col" style="width:5%; background-color: beige;">в руб. коп.</th>
+        <th scope="col" style="width:5%; background-color: beige;">в т.ч. НДС</th>
+      </tr>
+    </thead>
+    <tbody class="{{ items.prefix }}-container">
+      <tr class="col-num-row">
+        {% for n in "123456789" %}<td>{{ n }}</td>{% endfor %}
+        {% if item_type in '0234' %}<td>10</td>{% endif %}
+        {% if item_type in '23' %}<td>11</td>{% endif %}
+        {% if item_type == '3' %}<td>12</td>{% endif %}
+        <td></td>
+        {% if item_type in '2345' %}<td></td>{% endif %}
+      </tr>
+      {% include 'shared/formset_deleted.html' with formset=items %}
+      {% for item in items %}
+        {% if not item.DELETE.value %}
+          {% if item_type == '2' %}
+            {% include 'advanceReport/inventoryModal.html' with itemType=itemType item=item lockLevel=lockLevel %}
+          {% endif %}
+          <tr id="{{ item.prefix }}" class="{{ items.prefix }}-form">
+            {% if item_type == '2' %}
+              {% include 'shared/formset_deleted.html' with formset=item.inventoryItems %}
+            {% endif %}
+            {{ item.id }}
+            {{ item.DELETE.as_hidden }}
+            <input type="hidden"
+                   name="{{ item.itemType.html_name }}"
+                   class="item-type"
+                   value="{{ itemType }}" />
+            {% if item_type in '234' %}
+              {{ item.sypherDate|add_class:"sypher-date"|attr:"type:hidden" }}
+              {{ item.comment|add_class:"comment"|attr:"type:hidden" }}
+            {% endif %}
+            {% if item_type in '34' %}
+              {{ item.account|add_class:"account"|attr:"type:hidden" }}
+              {{ item.kau1|add_class:"kau-1"|attr:"type:hidden" }}
+              {{ item.kau2|add_class:"kau-2"|attr:"type:hidden" }}
+              {{ item.extra|add_class:"extra"|attr:"type:hidden" }}
+            {% endif %}
+            {% if item_type == '3' %}
+              {{ item.bankCommission|add_class:"bank-commission"|attr:"type:hidden" }}
+              {{ item.service1Sum|add_class:"service-1-sum-rub"|attr:"type:hidden" }}
+              {{ item.service1VAT|add_class:"service-1-sum-vat"|attr:"type:hidden" }}
+              {{ item.service2Sum|add_class:"service-2-sum-rub"|attr:"type:hidden" }}
+              {{ item.service2VAT|add_class:"service-2-sum-vat"|attr:"type:hidden" }}
+            {% elif item_type == '2' %}
+              {{ item.route|add_class:"route"|attr:"type:hidden" }}
+              {{ item.invoiceCode|add_class:"sypher-num"|attr:"type:hidden" }}
+            {% elif item_type == '5' %}
+              {{ item.poType|add_class:"poType"|attr:"type:hidden" }}
+              {{ item.poGroup|add_class:"poGroup"|attr:"type:hidden" }}
+              {{ item.comment|add_class:"comment"|attr:"type:hidden" }}
+              {{ item.route|add_class:"route"|attr:"type:hidden" }}
+              {{ item.service1Sum|add_class:"service-sum"|attr:"type:hidden" }}
+              {{ item.service1VAT|add_class:"service-vat"|attr:"type:hidden" }}
+              {{ item.materialSum|add_class:"material-sum"|attr:"type:hidden" }}
+              {{ item.materialVAT|add_class:"material-vat"|attr:"type:hidden" }}
+              {{ item.oilSum|add_class:"oil-sum"|attr:"type:hidden" }}
+              {{ item.oilVAT|add_class:"oil-vat"|attr:"type:hidden" }}
+              {{ item.partSum|add_class:"part-sum"|attr:"type:hidden" }}
+              {{ item.partVAT|add_class:"part-vat"|attr:"type:hidden" }}
+            {% endif %}
+            <td>
+              <p class="text-center m-0" style="font-size: 1.4em;">{{ forloop.counter }}</p>
             </td>
-            <td colspan="10" style="background-color: burlywood;">
-              
-              {% comment %} {% if itemType == 2 %}
-                {{ item.inventoryItems.management_form }}
-              {% else %} {% endcomment %}
-                {{ item.entities.management_form }}
-              {% comment %} {% endif %} {% endcomment %}
-
-
-              {% comment %} {% if itemType == 2 %}
-                {% for inventoryItem in item.inventoryItems|forms_deleted %}
-                      {{ inventoryItem.id }}
-                      <input type="hidden" name="{{ inventoryItem.DELETE.html_name }}" id="{{ inventoryItem.DELETE.auto_id }}" value="{{ inventoryItem.DELETE.value|default_if_none:'' }}" />
-                {% endfor %}
-              {% endif %} {% endcomment %}
-
-              <table class="entity-table table-bordered table table-sm text-center m-0">
-                <thead>
-                  <tr>
-                    {% if itemType == 0 %}
-                      <th scope="col" rowspan="2" style="width: 5%">Расходы подр-я</th>
-                      <th scope="col" rowspan="2" style="width: 5%">Код расхода</th>
-                    {% endif %}
-
-                    {% comment %} {% if itemType == 2 %}
-                      <th scope="col" rowspan="1" colspan="3" style="width: 5%">Код аналит. учета</th>
-                      <th scope="col" rowspan="1" colspan="4" style="width: 5%">Приходный ордер на склад</th>
-                      <th scope="col" rowspan="2" style="width: 1%"></th>
-                    {% endif %} {% endcomment %}
-
-                    {% if items.form_kwargs.accounting %}
-                      <th scope="col" rowspan="2" style="width: 6%">Сумма, принятая к учету</th>
-                      <th scope="col" rowspan="1" colspan="4">
-                        Дебет<br />Шифр отнесения затрат
-                      </th>
-                      <th scope="col" rowspan="1" colspan="4">
-                        Кредит<br />Код учета подотчетной суммы
-                      </th>
-                      <th scope="col" rowspan="2" style="width: 1%"/>
-                    {% endif %}
-                  </tr>
-                  <tr>
-                    {% comment %} {% if itemType == 2 %}
-                      <th scope="col" rowspan="1" style="width: 4%">Код в ПСО</th>
-                      <th scope="col" rowspan="1" style="width: 4%">№ склада</th>
-                      <th scope="col" rowspan="1" style="width: 4%">шифр счет-фактуры</th>
-                      <th scope="col" rowspan="1" style="width: 4%">номер</th>
-                      <th scope="col" rowspan="1" style="width: 6%">дата</th>
-                      <th scope="col" rowspan="1" style="width: 5%">Сумма, в руб. коп.</th>
-                      <th scope="col" rowspan="1" style="width: 5%">Σ разницы</th>
-                    {% endif %} {% endcomment %}
-                    {% if items.form_kwargs.accounting %}
-                      <th scope="col" rowspan="1" style="width: 4%">Счет/Субсчет</th>
-                      {% if itemType == 2 or itemType == 3 or itemType == 4 %}
-                        <th scope="col" rowspan="1" colspan="2" style="width: 7%">КАУ</th>
-                      {% else %}
-                        <th scope="col" rowspan="1" style="width: 5%">Статья расходов</th>
-                        <th scope="col" rowspan="1" style="width: 5%">Цех отнесения затрат</th>
-                      {% endif %}
-                      <th scope="col" rowspan="1" style="width: 5%">Доп признак</th>
-
-                      <th scope="col" rowspan="1" style="width: 4%">Счет/Субсчет</th>
-                      {% if itemType == 2 or itemType == 3 or itemType == 4 %}
-                        <th scope="col" rowspan="1" colspan="2" style="width: 7%">КАУ</th>
-                      {% else %}
-                        <th scope="col" rowspan="1" style="width: 5%">Статья расходов</th>
-                        <th scope="col" rowspan="1" style="width: 5%">№ подр-я работника</th>
-                      {% endif %}
-                      <th scope="col" rowspan="1" style="width: 5%">Доп признак</th>
-                    {% endif %}
-                  </tr>
-                </thead>
-                <tbody>
-
-                  <tr class="col-num-row">
-                    {% if itemType == 0 %}
-                      {% for i in 'x'|rjust:'11'|make_list %}
-                        <td>{{ forloop.counter|add:10 }}</td>
-                      {% endfor %}
-                    {% elif itemType == 2 and items.form_kwargs.accounting %}
-                      {% for i in 'x'|rjust:'9'|make_list %}
-                        <td>{{ forloop.counter|add:9 }}</td> {% comment %} 9 {% endcomment %}
-                      {% endfor %}
-                      {% comment %} <td></td> {% endcomment %}
-                      {% comment %} {% for i in 'x'|rjust:'9'|make_list %}
-                        <td>{{ forloop.counter|add:16 }}</td>
-                      {% endfor %} {% endcomment %}
-                    {% elif itemType == 2 %}
-                      {% for i in 'x'|rjust:'7'|make_list %}
-                        <td>{{ forloop.counter|add:9 }}</td>
-                      {% endfor %}
-                    {% elif itemType == 3 or itemType == 4 %}
-                      {% for i in 'x'|rjust:'9'|make_list %}
-                        <td>{{ forloop.counter|add:10 }}</td>
-                      {% endfor %}
-                    {% elif itemType == 5 %}
-                      {% for i in 'x'|rjust:'9'|make_list %}
-                        <td>{{ forloop.counter|add:9 }}</td>
-                      {% endfor %}
-                    {% endif %}
-                    <td/>
-                  </tr>
-
-                  {% comment %} {% if itemType == 2 %}
-                    {% for inventoryItem in item.inventoryItems|forms_active %}
-                      {% include 'advanceReport/inventoryItemRow.html' with inventoryItem=inventoryItem formCount=item.inventoryItems|rowspan %}
-                    {% endfor %}
-                  {% else %} {% endcomment %}
-                    {% for entity in item.entities %}
-                      {% include 'advanceReport/entityRow.html' with entity=entity itemType=itemType %}
-                    {% endfor %}
-                  {% comment %} {% endif %} {% endcomment %}
-
-
-                </tbody>
-              </table>
+            <td>{{ item.approveDocDate|add_class:'form-control form-control-sm datepeeker doc-date'|attr:'autocomplete:off'|add_error_class:'is-invalid' }}</td>
+            <td>{{ item.approveDocNum|add_class:'form-control form-control-sm doc-num'|attr:'autocomplete:off'|add_error_class:'is-invalid' }}</td>
+            <td>
+              {% if lockLevel %}
+                <input type="hidden"
+                       name="{{ item.approveDocument.html_name }}"
+                       value="{{ item.approveDocument.value|default_if_none:'' }}" />
+              {% endif %}
+              {{ item.approveDocument|add_class:'form-control form-select form-select-sm approve-doc'|add_error_class:'is-invalid' }}
+            </td>
+            <td>
+              {% if lockLevel %}
+                <input type="hidden"
+                       name="{{ item.expenseCategory.html_name }}"
+                       value="{{ item.expenseCategory.value|default_if_none:'' }}" />
+              {% endif %}
+              {{ item.expenseCategory|add_class:'form-control form-select form-select-sm'|add_error_class:'is-invalid' }}
+            </td>
+            {% if item_type in '23' %}
+              <td>
+                {% if lockLevel %}
+                  <input type="hidden"
+                         name="{{ item.contractor.html_name }}"
+                         value="{{ item.contractor.value|default_if_none:'' }}" />
+                {% endif %}
+                {{ item.contractor|add_class:'form-control form-select form-select-sm'|attr:'autocomplete:off'|add_error_class:'is-invalid' }}
+              </td>
+              <td>
+                {% if lockLevel %}
+                  <input type="hidden"
+                         name="{{ item.purchase_method.html_name }}"
+                         value="{{ item.purchase_method.value|default_if_none:'' }}" />
+                {% endif %}
+                {{ item.purchase_method|add_class:'form-control form-select form-select-sm'|attr:'autocomplete:off'|add_error_class:'is-invalid' }}
+              </td>
+            {% endif %}
+            <td>{{ item.nomenclature|add_class:'form-control form-control-sm'|attr:'autocomplete:off'|add_error_class:'is-invalid' }}</td>
+            {% if item_type == '0' %}
+              <td>{{ item.daysCount|add_class:'form-control form-control-sm'|attr:'autocomplete:off'|add_error_class:'is-invalid' }}</td>
+            {% endif %}
+            <td style="background-color: beige;">{{ item.expenseSumCurrency|add_class:'form-control form-control-sm expense-sum expense-sum-currency'|attr:'autocomplete:off'|attr:'readonly'|add_error_class:'is-invalid' }}</td>
+            <td style="background-color: beige;">{{ item.expenseSumRub|add_class:'form-control form-control-sm expense-sum expense-sum-rub'|attr:'autocomplete:off'|add_error_class:'is-invalid' }}</td>
+            <td style="background-color: beige;">{{ item.expenseSumVAT|add_class:'form-control form-control-sm expense-sum expense-sum-vat'|attr:'autocomplete:off'|add_error_class:'is-invalid' }}</td>
+            {% if item_type in '34' %}
+              <td>{{ item.invoiceCode|add_class:'form-control form-control-sm sypher-num'|attr:'autocomplete:off'|add_error_class:'is-invalid' }}</td>
+            {% endif %}
+            {% if item_type in '2345' %}
+              <td>
+                <button type="button"
+                        class="btn btn-sm btn-outline-primary"
+                        data-bs-toggle="modal"
+                        data-bs-target="#{% if item_type == "2" %}{{ item.prefix }}-modal{% elif item_type == "3" %}serviceModal{% elif item_type == "4" %}presentationModal{% else %}purchaseOrderModal{% endif %}">...</button>
+              </td>
+            {% endif %}
+            <td>
+              {% if not lockLevel %}
+                <button type="button" class="btn btn-sm btn-outline-danger row-delete">
+                  <i class="fa-duotone fa-trash"></i>
+                </button>
+              {% endif %}
             </td>
           </tr>
+          {% if is_accountant and item_type != '1' %}
+            <tr class="{{ item.prefix }}" data-parent-id="{{ item.prefix }}">
+              <td colspan="2" class="text-end">
+                {% if not lockLevel %}
+                  <button type="submit"
+                          class="btn btn-sm btn-outline-primary h-100 btn-add-entity-row"
+                          data-prefix="{{ item.entities.prefix }}">Заполнить</button>
+                {% endif %}
+              </td>
+              <td colspan="12" style="background-color: burlywood;">{% include 'advanceReport/entityTable.html' with formset=item.entities itemType=itemType %}</td>
+            </tr>
+          {% endif %}
         {% endif %}
-      {% endif %}
-    {% endfor %}
-  </tbody>
-
-  <tfoot>
-    <tr>
-      <th scope="col" scope="row" colspan="{% if itemType == 0 %}7{% else %}6{% endif %}" class="text-start">Израсходовано всего:</th>
-      {% comment %} <td class="expense-sum-currency-total">{{ items|sumByField:"expenseSumCurrency" }}</td>
-      <td class="expense-sum-rub-total">{{ items|sumByField:"expenseSumRub" }}</td>
-      <td class="expense-sum-vat-total">{{ items|sumByField:"expenseSumVAT" }}</td> {% endcomment %}
-      <td class="expense-sum-currency-total">0</td>
-      <td class="expense-sum-rub-total">0</td>
-      <td class="expense-sum-vat-total">0</td>
-    </tr>
-
-    <tr>
-      <th scope="col" scope="row" colspan="{% if itemType == 0 %}7{% else %}6{% endif %}" class="text-start">Сумма принятая к учету:</th>
-      <td colspan="3" class="accounting-sum-total">0</td>
-    </tr>
-
-    <tr>
-      <th scope="col" scope="row" colspan="{% if itemType == 0 %}7{% else %}6{% endif %}" class="text-start">Разница между суммой расхода по отчету подотчетного лица и суммой, принятой к учету:</th>
-      <td colspan="3" class="accounting-diff-total">0</td>
-    </tr>
-
-  </tfoot>
-</table>
+      {% endfor %}
+    </tbody>
+    {% if item_type == '0' %}
+      {% include 'advanceReport/item_table_footer.html' with lc=7 tc=1 %}
+    {% elif item_type == '1' %}
+      {% include 'advanceReport/item_table_footer.html' with lc=6 tc=1 %}
+    {% elif item_type in '23' %}
+      {% include 'advanceReport/item_table_footer.html' with lc=8 tc=4 %}
+    {% else %}
+      {% include 'advanceReport/item_table_footer.html' with lc=6 tc=4 %}
+    {% endif %}
+  </table>
+{% endwith %}

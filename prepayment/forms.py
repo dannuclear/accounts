@@ -2,9 +2,10 @@ from django import forms
 from django.db import transaction
 from django.forms.models import ALL_FIELDS, BaseInlineFormSet, inlineformset_factory
 
+from limits.models import PurchaseLimit
 from main.forms.mixins import NestedFormsMixin
 from .models import Prepayment, PrepaymentPurpose, ExpenseCode, PrepaymentItem, AdvanceReportItem, Attachment, AdvanceReportItemEntity, AdvanceReportInventoryItem, PrepaymentEmpNum
-from guide.models import ObtainMethod
+from guide.models import Contractor, ObtainMethod
 from guide.models import Status, ImprestAccount, Document, PrepaidDest, ExpenseCategory, ExpenseItem
 from integration.models import Employee, WC07POrder
 from request.models import Request
@@ -198,20 +199,9 @@ class PrepaymentForm (NestedFormsMixin, forms.ModelForm):
         fields = ['id', 'document', 'docNum', 'docDate', 'empNum', 'empSurname', 'empName', 'empPatronymic', 'empFullName', 'empProfName', 'empDivNum', 'phone', 'totalSum', 'carryOverSum', 'carryOverAdvanceReportNum', 'carryOverAdvanceReportDate', 'imprestAccount', 'status', 'orderChanges', 'orderChangeNum', 'orderChangeDate', 'request']
 
     def __init__(self, user = None, *args, **kwargs):
-        self.nested_formsets = [
-                    {
-                        'formset_class': PrepaymentItemFormSet,
-                        'suffix': 'item',
-                        'extra_kwargs': { 'min_num': 2, 'initial': [{ 'value': 222 }, { 'value': 333 }] }
-                    },
-                    {
-                        'formset_class': PrepaymentPurposeFormSet,
-                        'suffix': 'purpose',
-                    },
-                ]
         #self.user = kwargs.pop('user', None)
         self.read_only = False
-        super(PrepaymentForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.fields['empDivNum'].widget = ZeroPaddedTextInput(width=3)
 
         choices = [('', '')]
@@ -297,11 +287,10 @@ class AdvanceReportForm (forms.ModelForm):
     # Распределение остатка. Переходящий остаток
     # distribCarryoverReportNum = models.CharField(db_column='distrib_carryover_report_num', max_length=50, blank=True, null=True, verbose_name='Номер А.О.')
 
-    approveDate = forms.DateField(label='Дата согласован', localize=True, required=False)
+    # approveDate = forms.DateField(label='Дата согласован', localize=True, required=False, widget=forms.HiddenInput())
+    # approveActionDate = forms.DateField(localize=True, required=False, widget=forms.HiddenInput())
 
     factDate = forms.DateField(label='Месяц, год фактов', localize=True, required=False)
-
-    approveActionDate = forms.DateField(localize=True, required=False)
 
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop('user', False)
@@ -319,33 +308,45 @@ class AdvanceReportForm (forms.ModelForm):
                   'distribSalaryDate', 'distribBank', 'distribBankMethod', 'distribCarryover', 'distribCarryoverReportNum', 'approveDate', 'factDate', 'approveActionDate', 'contractIdentifier', 'distribBankDate', 'distribPKO', 'distribPKODate', 'distribPKONum', 'distribCombinat', 'distribCombinatDate', 'distribCombinatNum', 'distribRKO', 'distribRKODate', 'distribRKONum']
         exclude = ['createdByFullName', 'updatedByAccountant', 'wc07p_id']
 
+
 class AdvanceReportItemForm(forms.ModelForm):
 
     approveDocument = CachedDocumentChoiceField(queryset=Document.objects.order_by('id'), required=False)
 
     expenseCategory = ExpenseCategoryChoiceField(queryset=ExpenseCategory.objects.order_by('id'), required=False, empty_label=None)
 
-    # expenseCode = ExpenseCodeChoiceField(queryset=ExpenseCode.objects.order_by('code'), widget=forms.Select(
-    #     attrs={'class': 'custom-select form-control-sm', 'style': 'height: calc(1.5em + .5rem + 2px); font-size: .875rem; padding: .275rem 1.75rem .375rem .75rem'}), required=False, empty_label=None)
-
     approveDocDate = forms.DateField(localize=True, required=False)
 
     sypherDate = forms.DateField(localize=True, required=False)
 
+    invoiceCode = forms.CharField(widget=ZeroPaddedTextInput(width=5), required=False)
+
+    contractor = forms.ModelChoiceField(
+        queryset=Contractor.objects.none(), 
+        required=False, 
+        empty_label="Не выбрано")
+
+    purchase_method = forms.ChoiceField(
+            choices=[("", "НЕТ")] + [
+                (v, l) for v, l in PurchaseLimit.Method.choices if v != PurchaseLimit.Method.ALL
+            ],
+            required=False,
+            label="Способ выплаты")
+
+        
     def __init__(self, *args, **kwargs):
         self.accounting = kwargs.pop('accounting', False)
         self.itemType = kwargs.pop('itemType', None)
         self.expenseItemType = kwargs.pop('expenseItemType', None)
         self.lockLevel = kwargs.pop('lockLevel', 0)
         _cache = kwargs.pop('entitiesCache', None)
-        super(AdvanceReportItemForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         if self.lockLevel:
-            self.fields['expenseCategory'].widget.attrs['disabled'] = 'True'
-            self.fields['approveDocument'].widget.attrs['disabled'] = 'True'
-            # self.fields['expenseCode'].widget.attrs['disabled'] = 'True'
-            #self.fields['expenseCategory'].disabled = True
-            #self.fields['approveDocument'].disabled = True
-            #self.fields['expenseCode'].disabled = True
+            for name, field in self.fields.items():
+                if isinstance(field.widget, forms.Select):
+                    field.widget.attrs['disabled'] = True
+                else:
+                    field.widget.attrs['readonly'] = True
 
         self.fields['expenseCategory'].queryset = ExpenseCategory.objects.filter(id__in=ExpenseItem.objects.values_list(
             'category_id').filter(itemType=self.expenseItemType, expenseType=(0 if self.itemType in [0, 1] else 1))).order_by('id')
@@ -471,8 +472,7 @@ class AdvanceReportInventoryItemForm(forms.ModelForm):
 
 class AdvanceReportItemEntityForm(forms.ModelForm):
 
-    expenseCode = ExpenseCodeChoiceField(queryset=ExpenseCode.objects.order_by('code'), widget=forms.Select(
-        attrs={'class': 'custom-select form-control-sm', 'style': 'height: calc(1.5em + .5rem + 2px); font-size: .875rem; padding: .275rem 1.75rem .375rem .75rem'}), required=False, empty_label='')
+    expenseCode = ExpenseCodeChoiceField(queryset=ExpenseCode.objects.order_by('code'), required=False, empty_label='')
 
     whOrderDate = forms.DateField(localize=True, required=False)
 
@@ -480,7 +480,17 @@ class AdvanceReportItemEntityForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.lockLevel = kwargs.pop('lockLevel', 0)
-        super(AdvanceReportItemEntityForm, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
+        self.fields['deptExpense'].widget = ZeroPaddedTextInput(width=3)
+        self.fields['debitKAU1'].widget = ZeroPaddedTextInput(width=3)
+        self.fields['debitKAU2'].widget = ZeroPaddedTextInput(width=3)
+        self.fields['debitExpenseItem'].widget = ZeroPaddedTextInput(width=3)
+        self.fields['debitExpenseWorkshop'].widget = ZeroPaddedTextInput(width=3)
+        self.fields['creditKAU1'].widget = ZeroPaddedTextInput(width=3)
+        self.fields['creditKAU2'].widget = ZeroPaddedTextInput(width=3)
+        self.fields['creditExpenseItem'].widget = ZeroPaddedTextInput(width=3)
+        self.fields['creditDept'].widget = ZeroPaddedTextInput(width=3)
+
         # if self.lockLevel and not self.instance.isStorno == 1:
         #     self.fields['expenseCode'].disabled = True
 

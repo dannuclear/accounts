@@ -20,7 +20,8 @@
       <input type="text" class="form-control form-control-sm" name="{{ inventoryItem.whOrderNum.html_name }}" value="{{ inventoryItem.whOrderNum.value|default_if_none:'' }}" autocomplete="off" {% if lockLevel %}readonly{% endif %}/>
     </td>
     <td rowspan="{{ rowspan }}" class="align-middle">
-      <input type="text" class="form-control form-control-sm datepeeker" name="{{ inventoryItem.whOrderDate.html_name }}" value="{{ inventoryItem.whOrderDate.value|default_if_none:'' }}" autocomplete="off" {% if lockLevel %}readonly{% endif %}/>
+      {{ inventoryItem.whOrderDate|add_class:"form-control form-control-sm datepeeker"|attr:"autocomplete:off" }}
+      {% comment %} <input type="text" class="form-control form-control-sm datepeeker" name="{{ inventoryItem.whOrderDate.html_name }}" value="{{ inventoryItem.whOrderDate.value|default_if_none:'' }}" autocomplete="off" {% if lockLevel %}readonly{% endif %}/> {% endcomment %}
     </td>
     <td rowspan="{{ rowspan }}" class="align-middle">
       <input type="text" class="form-control form-control-sm" name="{{ inventoryItem.whOrderSum.html_name }}" value="{{ inventoryItem.whOrderSum.value|default_if_none:'' }}" autocomplete="off" {% if lockLevel %}readonly{% endif %}/>

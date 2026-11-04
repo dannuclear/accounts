@@ -1,4 +1,6 @@
 {% load prepayment_extras %}
+{% load widget_tweaks %}
+
 <div class="modal fade inventoryModal" id="{{ item.prefix }}-modal" tabindex="-1" aria-labelledby="{{ item.prefix }}-title" aria-hidden="true">
   <div class="modal-dialog modal-xl modal-dialog-centered">
     <div class="modal-content">
@@ -72,7 +74,8 @@
                       <div class="col-sm-6">
                         <div class="input-group input-group-sm">
                           <span class="input-group-text text-left">Оприходовано</span>
-                          <input type="text" class="form-control datepeeker" name="{{ inventoryItem.whOrderDate.html_name }}" value="{{ inventoryItem.whOrderDate.value|default_if_none:'' }}" autocomplete="off" {% if lockLevel %}readonly{% endif %}/>
+                          {{ inventoryItem.whOrderDate|add_class:"form-control datepeeker"|attr:"autocomplete:off" }}
+                          {% comment %} <input type="text" class="form-control datepeeker" name="{{ inventoryItem.whOrderDate.html_name }}" value="{{ inventoryItem.whOrderDate.value|default_if_none:'' }}" autocomplete="off" {% if lockLevel %}readonly{% endif %}/> {% endcomment %}
                         </div>
                       </div>
                     </div>

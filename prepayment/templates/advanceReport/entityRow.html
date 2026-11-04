@@ -3,7 +3,8 @@
 <tr style="{% if entity.DELETE.value %} display:none {% endif %} {% if entity.isStorno.value %} background-color: {% if entity.accountingSum.value|stringformat:"s"|slice:":1" == "-" %}indianred{% else %}cadetblue{% endif %}{% endif %}">
   {{ entity.id }}
   {{ entity.isStorno.as_hidden }}
-  <input type="hidden" name="{{ entity.approveDate.html_name }}" id="{{ entity.approveDate.auto_id }}" value="{{ entity.approveDate.value|default_if_none:'' }}" class="entity-approve-date"/>
+  {{ entity.approveDate|add_class:'entity-approve-date'|attr:'type:hidden' }}
+  {% comment %} <input type="hidden" name="{{ entity.approveDate.html_name }}" id="{{ entity.approveDate.auto_id }}" value="{{ entity.approveDate.value|default_if_none:'' }}" class="entity-approve-date"/> {% endcomment %}
   {{ entity.DELETE.as_hidden }}
 
   {% comment %} {% if itemType == 2 %}

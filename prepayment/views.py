@@ -33,6 +33,7 @@ from main.helpers import is_user_in_group
 from main.models import Settings
 from integration import script
 from integration.models import Employee
+from .api_views import purposesSubquery
 from weasyprint import HTML
 
 class EmpNumCreateView(CreateView):
@@ -396,18 +397,6 @@ def deletePrepayment(request, id):
     if request.method == 'GET':
         Prepayment.objects.get(id=id).delete()
     return HttpResponseRedirect('/prepayments')
-
-def parseDecimal (value):
-    if value is None or value == '':
-        return Decimal(0)
-    value = formats.sanitize_separators(value)
-    value = str(value).strip()
-    try:
-        value = Decimal(value)
-    except DecimalException:
-        raise ValidationError(self.error_messages['invalid'], code='invalid')
-    return value
-
 
 def fetch_pdf_resources(uri, rel):
 

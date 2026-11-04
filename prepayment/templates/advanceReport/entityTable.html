@@ -1,0 +1,74 @@
+{% include 'shared/formset_deleted.html' %}
+{% with is_accountant=items.form_kwargs.accounting item_type=itemType|stringformat:'s' %}
+    <table class="entity-table table-bordered table table-sm text-center m-0">
+        {% if item_type == '0' or is_accountant %}
+            <thead>
+                <tr>
+                    {% if item_type == '0' %}
+                        <th scope="col" rowspan="2" style="width: 5%">Расходы подр-я</th>
+                        <th scope="col" rowspan="2" style="width: 5%">Код расхода</th>
+                    {% endif %}
+                    {% if is_accountant %}
+                        <th scope="col" rowspan="2" style="width: 6%">Сумма, принятая к учету</th>
+                        <th scope="col" colspan="4">
+                            Дебет
+                            <br>
+                            Шифр отнесения затрат
+                        </th>
+                        <th scope="col" colspan="4">
+                            Кредит
+                            <br>
+                            Код учета подотчетной суммы
+                        </th>
+                        <th scope="col" rowspan="2" style="width: 1%"></th>
+                    {% endif %}
+                </tr>
+                {% if is_accountant %}
+                    <tr>
+                        <th scope="col" style="width: 4%">Счет/Субсчет</th>
+                        {% if item_type in '234' %}
+                            <th scope="col" colspan="2" style="width: 7%">КАУ</th>
+                        {% else %}
+                            <th scope="col" style="width: 5%">Статья расходов</th>
+                            <th scope="col" style="width: 5%">Цех отнесения затрат</th>
+                        {% endif %}
+                        <th scope="col" style="width: 5%">Доп признак</th>
+                        <th scope="col" style="width: 4%">Счет/Субсчет</th>
+                        {% if item_type in '234' %}
+                            <th scope="col" colspan="2" style="width: 7%">КАУ</th>
+                        {% else %}
+                            <th scope="col" style="width: 5%">Статья расходов</th>
+                            <th scope="col" style="width: 5%">№ подр-я работника</th>
+                        {% endif %}
+                        <th scope="col" style="width: 5%">Доп признак</th>
+                    </tr>
+                {% endif %}
+            </thead>
+        {% endif %}
+        <tbody>
+            <tr class="col-num-row">
+                {% if item_type == '0' %}
+                    {% for i in 'x'|rjust:'11'|make_list %}<td>{{ forloop.counter|add:10 }}</td>{% endfor %}
+                {% elif item_type == '2' %}
+                    {% if is_accountant %}
+                        {% for i in 'x'|rjust:'9'|make_list %}<td>{{ forloop.counter|add:11 }}</td>{% endfor %}
+                    {% else %}
+                        {% for i in 'x'|rjust:'7'|make_list %}<td>{{ forloop.counter|add:11 }}</td>{% endfor %}
+                    {% endif %}
+                {% elif item_type in '3' %}
+                    {% for i in 'x'|rjust:'9'|make_list %}<td>{{ forloop.counter|add:12 }}</td>{% endfor %}
+                {% elif item_type in '4' %}
+                    {% for i in 'x'|rjust:'9'|make_list %}<td>{{ forloop.counter|add:10 }}</td>{% endfor %}
+                {% elif item_type == '5' %}
+                    {% for i in 'x'|rjust:'9'|make_list %}<td>{{ forloop.counter|add:9 }}</td>{% endfor %}
+                {% endif %}
+                <td></td>
+            </tr>
+            {% for entity in formset %}
+                {% if not entity.DELETE.value %}
+                    {% include 'advanceReport/entity_row.html' %}
+                {% endif %}
+            {% endfor %}
+        </tbody>
+    </table>
+{% endwith %}
