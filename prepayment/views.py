@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 from django.shortcuts import render
 from django.views.generic import UpdateView
 
@@ -13,7 +15,7 @@ from django.http import HttpResponse, HttpResponseRedirect, HttpResponseBadReque
 from django.db.models import Subquery, Max
 from django.urls import reverse_lazy
 from django.views.generic.edit import CreateView
-from django.db import connection
+from django.db import connection, transaction
 from django.utils import formats
 from .queries import ADD_FACTS, ADD_ACCOUNTING_ENTRIES, GET_ADVANCE_REPORT_ITEMS_FOR_REPORT, GET_ACCOUNTING_CERT_ROW, ADD_ACCOUNTING_ENTRIES_FROM_INVENTORY
 from main import helpers
@@ -35,6 +37,8 @@ from integration import script
 from integration.models import Employee
 from .api_views import purposesSubquery
 from weasyprint import HTML
+
+from prepayment import queries
 
 class EmpNumCreateView(CreateView):
     model = PrepaymentEmpNum
@@ -219,178 +223,238 @@ class PrepaymentUpdateView(PrepaymentEditMixin, UpdateView):
             form.instance.approvedAt = datetime.now()
         return super().form_valid(form)
 
-def editAdvanceReport(request, id):
-    prepayment = Prepayment.objects.annotate(prepaidDestList=Subquery(api_views.purposesSubquery.values('prepaidDestList')), days=Subquery(api_views.purposesSubquery.values('days'))).select_related('status').select_related(
-        'imprestAccount').select_related('document').select_related('reportStatus').select_related('wc07pOrder').select_related('request').select_related('iPrepayment').get(id=id)
+# def editAdvanceReport(request, id):
+#     prepayment = Prepayment.objects.annotate(prepaidDestList=Subquery(api_views.purposesSubquery.values('prepaidDestList')), days=Subquery(api_views.purposesSubquery.values('days'))).select_related('status').select_related(
+#         'imprestAccount').select_related('document').select_related('reportStatus').select_related('wc07pOrder').select_related('request').select_related('iPrepayment').get(id=id)
 
-    carryover_request = Request.objects.filter(carryOverPrepayment=prepayment).first()
+#     carryover_request = Request.objects.filter(carryOverPrepayment=prepayment).first()
 
-    queryset = AdvanceReportItem.objects
-    accounting = helpers.is_user_in_group(request.user, ['Бухгалтер'])
-    # Уровень блокировки
-    lockLevel = 0 if prepayment.lockLevel is None else prepayment.lockLevel
+#     accounting = helpers.is_user_in_group(request.user, ['Бухгалтер'])
+#     # Уровень блокировки
+#     lockLevel = 0 if prepayment.lockLevel is None else prepayment.lockLevel
 
-    travelExpenses = None
-    orgServices = None
-    if request.method == 'POST':
-        postCopy = request.POST.copy()
-        if lockLevel < 2:
-            lockLevel = int(postCopy['lockLevel'])
-        if postCopy['action']:
-            if postCopy['action'] == 'lock' and lockLevel < 2:
-                postCopy['approveActionDate'] = datetime.now()
-                lockLevel = 1
-            elif postCopy['action'] == 'unlock' and lockLevel < 2:
-                postCopy['approveDate'] = None
-                # Удаляем проводки при нажатии кнопки корректировка проводки
-                cr = connection.cursor()
-                cr.execute("DELETE FROM accounting_entry ae USING prepayment p WHERE ae.prepayment_id = p.id AND p.id = %s AND p.lock_level < 2", [prepayment.id])
-                cr.execute('DELETE FROM fact USING prepayment p WHERE fact.prepayment_id = p.id AND p.id = %s AND p.lock_level < 2', [prepayment.id])
-                lockLevel = 0
-            else:
-                processActionNew(postCopy, prepayment, accounting)
-        
-        entities = AdvanceReportItemEntity.objects.filter(advanceReportItem__prepayment = prepayment).select_related('advanceReportItem__expenseCategory').select_related('advanceReportItem__approveDocument').select_related('expenseCode').all()
-        entitiesDict = {}
-        itemsDict = {}
-        for entity in entities:
-            entitiesDict[entity.id] = entity
-            itemsDict[entity.advanceReportItem.id] = entity.advanceReportItem
+#     if request.method == 'POST':
+#         postCopy = request.POST.copy()
+#         if lockLevel < 2:
+#             lockLevel = int(postCopy['lockLevel'])
+#         if postCopy['action']:
+#             if postCopy['action'] == 'lock' and lockLevel < 2:
+#                 postCopy['approveActionDate'] = datetime.now()
+#                 lockLevel = 1
+#             elif postCopy['action'] == 'unlock' and lockLevel < 2:
+#                 postCopy['approveDate'] = None
+#                 # Удаляем проводки при нажатии кнопки корректировка проводки
+#                 cr = connection.cursor()
+#                 cr.execute("DELETE FROM accounting_entry ae USING prepayment p WHERE ae.prepayment_id = p.id AND p.id = %s AND p.lock_level < 2", [prepayment.id])
+#                 cr.execute('DELETE FROM fact USING prepayment p WHERE fact.prepayment_id = p.id AND p.id = %s AND p.lock_level < 2', [prepayment.id])
+#                 lockLevel = 0
+#             else:
+#                 processActionNew(postCopy, prepayment, accounting)
      
-        form = AdvanceReportForm(postCopy, instance=prepayment, user=request.user)
-        if prepayment.imprestAccount_id not in [7104, 7106]:
-            travelExpenses = ItemsFormSet(postCopy, prefix='travel-expense', instance=prepayment, queryset=queryset.filter(itemType=0), form_kwargs={'accounting': accounting, 'itemType': 0, 'expenseItemType': prepayment.imprestAccount_id, 'lockLevel': lockLevel, 'entitiesCache': entitiesDict}, cache=itemsDict)
-            orgServices = ItemsFormSet(postCopy, prefix='org-service', instance=prepayment, queryset=queryset.filter(itemType=1), form_kwargs={'accounting': accounting, 'itemType': 1, 'expenseItemType': prepayment.imprestAccount_id, 'lockLevel': lockLevel, 'entitiesCache': entitiesDict}, cache=itemsDict)
-        iventoryItems = ItemsFormSet(postCopy, prefix='inventory', instance=prepayment, queryset=queryset.filter(itemType=2), form_kwargs={'accounting': accounting, 'itemType': 2, 'expenseItemType': prepayment.imprestAccount_id, 'lockLevel': lockLevel, 'entitiesCache': entitiesDict}, cache=itemsDict)
-        services = ItemsFormSet(postCopy, prefix='service', instance=prepayment, queryset=queryset.filter(itemType=3), form_kwargs={'accounting': accounting, 'itemType': 3, 'expenseItemType': prepayment.imprestAccount_id, 'lockLevel': lockLevel, 'entitiesCache': entitiesDict}, cache=itemsDict)
-        presentationExpenses = ItemsFormSet(postCopy, prefix='presentation', instance=prepayment, queryset=queryset.filter(itemType=4), form_kwargs={'accounting': accounting, 'itemType': 4, 'expenseItemType': prepayment.imprestAccount_id, 'lockLevel': lockLevel, 'entitiesCache': entitiesDict}, cache=itemsDict)
-        purchaseOrderExpenses = ItemsFormSet(postCopy, prefix='purchase-order', instance=prepayment, queryset=queryset.filter(itemType=5), form_kwargs={'accounting': accounting, 'itemType': 5, 'expenseItemType': prepayment.imprestAccount_id, 'lockLevel': lockLevel, 'entitiesCache': entitiesDict}, cache=itemsDict)
+#         form = AdvanceReportForm(postCopy, files=request.FILES, instance=prepayment, user=request.user, accounting=accounting, lock_level=lockLevel)
 
-        attachments = AttachmentFormSet(postCopy, request.FILES, prefix='attachment', instance=prepayment)
+#         attachments = AttachmentFormSet(postCopy, request.FILES, prefix='attachment', instance=prepayment)
 
-        # valid = form.is_valid()
-        # valid1 = travelExpenses.is_valid()
-        # valid2 = orgServices.is_valid()
-        # valid3 = iventoryItems.is_valid()
-        # valid4 = services.is_valid()
-        # valid5 = presentationExpenses.is_valid()
-        # valid6 = purchaseOrderExpenses.is_valid()
-        # valid7 = attachments.is_valid()
+#         if not postCopy['action']:
+#             # Ничего не сохранять если уровень блокировки 2
+#             #if prepayment.lockLevel == 2:
+#             #    return HttpResponseRedirect('/advanceReports?imprestAccount=%s' % (prepayment.imprestAccount_id))
 
-        if not postCopy['action']:
-            # Ничего не сохранять если уровень блокировки 2
-            #if prepayment.lockLevel == 2:
-            #    return HttpResponseRedirect('/advanceReports?imprestAccount=%s' % (prepayment.imprestAccount_id))
+#             if form.is_valid():
+#                 # Если статус авансового отчета "Подготовлен" и номера нет присвоить сквозной по Коду учета и году, начиная с 1
+#                 # if prepayment.reportStatus_id == 2 and prepayment.reportNum is None:
+#                 #    maxNumDict = Prepayment.objects.filter(imprestAccount_id=prepayment.imprestAccount_id, approveDate__year=datetime.now().year).aggregate(Max('reportNum'))
+#                 #    prepayment.reportNum = 1 if maxNumDict['reportNum__max'] is None else maxNumDict['reportNum__max'] + 1
+#                 # Если статус авансового отчета "Удтвержден" и даты нет присваиваем
+#                 #if prepayment.reportStatus_id == 5 and prepayment.reportDate is None:
+#                 #    prepayment.status_id = 5
+#                 #    prepayment.reportDate = datetime.now()
+#                 # Если статус авансового отчета "Согласован" и даты нет присваиваем
+#                 if prepayment.reportStatus_id == 3:
+#                     userFullName = ('%s %s' % (request.user.last_name, request.user.first_name)).strip()
+#                     prepayment.updatedByAccountant = userFullName if userFullName else request.user.username
 
-            if form.is_valid() and (travelExpenses is None or travelExpenses.is_valid()) and (orgServices is None or orgServices.is_valid()) and iventoryItems.is_valid() and services.is_valid() and presentationExpenses.is_valid() and purchaseOrderExpenses.is_valid() and attachments.is_valid():
-                # Если статус авансового отчета "Подготовлен" и номера нет присвоить сквозной по Коду учета и году, начиная с 1
-                # if prepayment.reportStatus_id == 2 and prepayment.reportNum is None:
-                #    maxNumDict = Prepayment.objects.filter(imprestAccount_id=prepayment.imprestAccount_id, approveDate__year=datetime.now().year).aggregate(Max('reportNum'))
-                #    prepayment.reportNum = 1 if maxNumDict['reportNum__max'] is None else maxNumDict['reportNum__max'] + 1
-                # Если статус авансового отчета "Удтвержден" и даты нет присваиваем
-                #if prepayment.reportStatus_id == 5 and prepayment.reportDate is None:
-                #    prepayment.status_id = 5
-                #    prepayment.reportDate = datetime.now()
-                # Если статус авансового отчета "Согласован" и даты нет присваиваем
-                if prepayment.reportStatus_id == 3:
-                    userFullName = ('%s %s' % (request.user.last_name, request.user.first_name)).strip()
-                    prepayment.updatedByAccountant = userFullName if userFullName else request.user.username
-
-                    prepayment.status_id = 3
-                    if prepayment.reportDate is None: # На данную дату опирается бух справка, по договоренности 2025.07.02 сделали когда согласован
-                        prepayment.reportDate = datetime.now()
-                    if prepayment.approveDate is None:
-                        prepayment.approveDate = datetime.now()
-                    # СОМНИТЕЛЬНО !!! генерацию номера по дате согласования
-                    if prepayment.reportNum is None:
-                        maxNumDict = Prepayment.objects.filter(imprestAccount_id=prepayment.imprestAccount_id, approveDate__year=datetime.now().year).aggregate(Max('reportNum'))
-                        prepayment.reportNum = 1 if maxNumDict['reportNum__max'] is None else maxNumDict['reportNum__max'] + 1
-                elif prepayment.reportStatus_id == 2 and not accounting:
-                    userFullName = ('%s %s' % (request.user.last_name, request.user.first_name)).strip()
-                    prepayment.createdBy = request.user.username
-                    prepayment.createdByFullName = userFullName if userFullName else request.user.username
-                    prepayment.createdAt = datetime.now()
-                prepayment.lockLevel = lockLevel
+#                     prepayment.status_id = 3
+#                     if prepayment.reportDate is None: # На данную дату опирается бух справка, по договоренности 2025.07.02 сделали когда согласован
+#                         prepayment.reportDate = datetime.now()
+#                     if prepayment.approveDate is None:
+#                         prepayment.approveDate = datetime.now()
+#                     # СОМНИТЕЛЬНО !!! генерацию номера по дате согласования
+#                     if prepayment.reportNum is None:
+#                         maxNumDict = Prepayment.objects.filter(imprestAccount_id=prepayment.imprestAccount_id, approveDate__year=datetime.now().year).aggregate(Max('reportNum'))
+#                         prepayment.reportNum = 1 if maxNumDict['reportNum__max'] is None else maxNumDict['reportNum__max'] + 1
+#                 elif prepayment.reportStatus_id == 2 and not accounting:
+#                     userFullName = ('%s %s' % (request.user.last_name, request.user.first_name)).strip()
+#                     prepayment.createdBy = request.user.username
+#                     prepayment.createdByFullName = userFullName if userFullName else request.user.username
+#                     prepayment.createdAt = datetime.now()
+#                 prepayment.lockLevel = lockLevel
                 
-                prepayment = form.save()
+#                 prepayment = form.save()
 
-                cursor = connection.cursor()
-                if (prepayment.reportStatus_id is None or prepayment.reportStatus_id <= 3) and prepayment.lockLevel == 1:
-                    cursor.execute('DELETE FROM fact USING prepayment p WHERE fact.prepayment_id = p.id AND p.id = %s AND p.lock_level < 2', [prepayment.id])
-                    cursor.execute("DELETE FROM accounting_entry ae USING prepayment p WHERE ae.prepayment_id = p.id AND p.id = %s AND p.lock_level < 2", [prepayment.id])
+#                 cursor = connection.cursor()
+#                 if (prepayment.reportStatus_id is None or prepayment.reportStatus_id <= 3) and prepayment.lockLevel == 1:
+#                     cursor.execute('DELETE FROM fact USING prepayment p WHERE fact.prepayment_id = p.id AND p.id = %s AND p.lock_level < 2', [prepayment.id])
+#                     cursor.execute("DELETE FROM accounting_entry ae USING prepayment p WHERE ae.prepayment_id = p.id AND p.id = %s AND p.lock_level < 2", [prepayment.id])
 
-                if prepayment.imprestAccount_id not in [7104, 7106]:
-                    # Обрабатываем командироваочные расходы
-                    processFormset(travelExpenses)
-                    # Расходы, оплаченные организацией за услуги проезда, проживания подотчетного лица и пр.услуги
-                    processFormset(orgServices)
-                # Приобретение ТМЦ
-                processFormset(iventoryItems)
-                # Оплата работ, услуг
-                processFormset(services)
-                # Представительские расходы
-                processFormset(presentationExpenses)
-                # Оплата заказ-наряда
-                processFormset(purchaseOrderExpenses)
-                # Вложения
-                processFormset(attachments)
+#                 # Подсчитываем суммы Израсходовано всего, в руб. коп
+#                 cursor.execute(
+#                     'UPDATE prepayment SET spended_sum = (SELECT SUM(item.expense_sum_rub) FROM advance_report_item item WHERE item.prepayment_id = prepayment.id AND item.item_type != 1), report_accounting_sum = (SELECT SUM(entity.accounting_sum) FROM advance_report_item_entity entity INNER JOIN advance_report_item item ON item.id = entity.advance_report_item_id WHERE item.prepayment_id = prepayment.id), account_codes = (SELECT STRING_AGG(DISTINCT arie.credit_account::text, \',\') FROM advance_report_item_entity arie INNER JOIN advance_report_item ari ON ari.id = arie.advance_report_item_id WHERE arie.credit_account::text like \'71%%\' AND ari.prepayment_id = prepayment.id) WHERE id = %s', [prepayment.id])
 
-                # Подсчитываем суммы Израсходовано всего, в руб. коп
-                cursor.execute(
-                    'UPDATE prepayment SET spended_sum = (SELECT SUM(item.expense_sum_rub) FROM advance_report_item item WHERE item.prepayment_id = prepayment.id AND item.item_type != 1), report_accounting_sum = (SELECT SUM(entity.accounting_sum) FROM advance_report_item_entity entity INNER JOIN advance_report_item item ON item.id = entity.advance_report_item_id WHERE item.prepayment_id = prepayment.id), account_codes = (SELECT STRING_AGG(DISTINCT arie.credit_account::text, \',\') FROM advance_report_item_entity arie INNER JOIN advance_report_item ari ON ari.id = arie.advance_report_item_id WHERE arie.credit_account::text like \'71%%\' AND ari.prepayment_id = prepayment.id) WHERE id = %s', [prepayment.id])
+#                 # Если отчет согласован, заполняем ФАКТЫ и проводки только если нажата кнопка подтвердить проводки(lock=1)
+#                 if prepayment.reportStatus_id == 3 and prepayment.lockLevel == 1:
+#                     # cursor.execute('DELETE FROM fact WHERE prepayment_id = %s', [prepayment.id])
+#                     cursor.execute(ADD_FACTS, [prepayment.id, prepayment.id]) # генерацию фактов тоже бы к сторно добавить но надо исключить уже имеющиеся
 
-                # Если отчет согласован, заполняем ФАКТЫ и проводки только если нажата кнопка подтвердить проводки(lock=1)
-                if prepayment.reportStatus_id == 3 and prepayment.lockLevel == 1:
-                    # cursor.execute('DELETE FROM fact WHERE prepayment_id = %s', [prepayment.id])
-                    cursor.execute(ADD_FACTS, [prepayment.id, prepayment.id]) # генерацию фактов тоже бы к сторно добавить но надо исключить уже имеющиеся
+#                     # cursor.execute('DELETE FROM accounting_entry WHERE prepayment_id = %s', [prepayment.id])
+#                     cursor.execute(ADD_ACCOUNTING_ENTRIES, [prepayment.id])
+#                 elif prepayment.reportStatus_id == 5: # Генерируем проводки для сторно, исправил ADD_ACCOUNTING_ENTRIES, ислючив уже сгенерированные.
+#                     cursor.execute("""DELETE FROM accounting_entry ae USING prepayment p, advance_report_item_entity aeie 
+#                                     WHERE ae.prepayment_id = p.id AND ae.advance_report_item_entity_id = aeie.id AND p.id = %s AND (p.lock_level < 2 or aeie.is_storno = 1)""", [prepayment.id])
+#                     cursor.execute(ADD_ACCOUNTING_ENTRIES, [prepayment.id])
+#                 return HttpResponseRedirect('/advanceReports?imprestAccount=%s' % (prepayment.imprestAccount_id))
 
-                    # cursor.execute('DELETE FROM accounting_entry WHERE prepayment_id = %s', [prepayment.id])
-                    cursor.execute(ADD_ACCOUNTING_ENTRIES, [prepayment.id])
-                elif prepayment.reportStatus_id == 5: # Генерируем проводки для сторно, исправил ADD_ACCOUNTING_ENTRIES, ислючив уже сгенерированные.
-                    cursor.execute("""DELETE FROM accounting_entry ae USING prepayment p, advance_report_item_entity aeie 
-                                    WHERE ae.prepayment_id = p.id AND ae.advance_report_item_entity_id = aeie.id AND p.id = %s AND (p.lock_level < 2 or aeie.is_storno = 1)""", [prepayment.id])
-                    cursor.execute(ADD_ACCOUNTING_ENTRIES, [prepayment.id])
-                return HttpResponseRedirect('/advanceReports?imprestAccount=%s' % (prepayment.imprestAccount_id))
+#     if request.method == 'GET':
+#         if not prepayment.empDivName and prepayment.empDivNum:
+#             dept = Department.objects.filter(id='%03d' % (prepayment.empDivNum)).first()
+#             if dept:
+#                 prepayment.empDivName = dept.name
+#         form = AdvanceReportForm(instance=prepayment, user=request.user, accounting=accounting, lock_level=lockLevel)
+#         attachments = AttachmentFormSet(prefix='attachment', instance=prepayment)
 
-    if request.method == 'GET':
-        if not prepayment.empDivName and prepayment.empDivNum:
-            dept = Department.objects.filter(id='%03d' % (prepayment.empDivNum)).first()
+#     context = {
+#         'form': form,
+#         'title': 'Заявление',
+#         'attachments': attachments,
+#         'lockLevel': lockLevel,
+#         'carryover_request': carryover_request
+#     }
+#     return render(request, 'advanceReport/edit.html', context)
+
+
+class AdvanceReportUpdateView(ActionMixin, UpdateView):
+    queryset = (Prepayment.objects
+                .annotate(
+                    prepaidDestList=Subquery(api_views.purposesSubquery.values('prepaidDestList')),
+                    days=Subquery(api_views.purposesSubquery.values('days')),
+                )
+                .select_related('status', 'imprestAccount', 'document', 'reportStatus',
+                                'wc07pOrder', 'request__purchase_justification', 'iPrepayment'))
+    form_class = AdvanceReportForm
+    template_name = 'advanceReport/edit.html'
+    success_url = reverse_lazy('advanceReports')
+
+
+    # ---------- инфраструктура ----------
+    def dispatch(self, request, *args, **kwargs):
+        self.accounting = helpers.is_user_in_group(request.user, ['Бухгалтер'])
+        return super().dispatch(request, *args, **kwargs)
+
+    def get_object(self):
+        obj = super().get_object()
+
+        # Уровень блокировки: пока < 2, берём значение из формы
+        level = obj.lockLevel or 0
+        if self.request.method == 'POST' and level < 2:
+            level = int(self.request.POST.get('lockLevel', level))
+        self.lock_level = level
+
+        if self.request.method == 'GET' and not obj.empDivName and obj.empDivNum:
+            dept = Department.objects.filter(id='%03d' % obj.empDivNum).first()
             if dept:
-                prepayment.empDivName = dept.name
-        form = AdvanceReportForm(instance=prepayment, user=request.user)
+                obj.empDivName = dept.name
+        return obj
 
-        if prepayment.imprestAccount_id not in [7104, 7106]:
-            travelExpenses = ItemsFormSet(prefix='travel-expense', instance=prepayment, queryset=queryset.filter(itemType=0), form_kwargs={'accounting': accounting, 'itemType': 0, 'expenseItemType': prepayment.imprestAccount_id, 'lockLevel': lockLevel })
-            orgServices = ItemsFormSet(prefix='org-service', instance=prepayment, queryset=queryset.filter(itemType=1), form_kwargs={'accounting': accounting, 'itemType': 1, 'expenseItemType': prepayment.imprestAccount_id, 'lockLevel': lockLevel })
-        iventoryItems = ItemsFormSet(prefix='inventory', instance=prepayment, queryset=queryset.filter(itemType=2), form_kwargs={'accounting': accounting, 'itemType': 2, 'expenseItemType': prepayment.imprestAccount_id, 'lockLevel': lockLevel })
-        services = ItemsFormSet(prefix='service', instance=prepayment, queryset=queryset.filter(itemType=3), form_kwargs={'accounting': accounting, 'itemType': 3, 'expenseItemType': prepayment.imprestAccount_id, 'lockLevel': lockLevel })
-        presentationExpenses = ItemsFormSet(prefix='presentation', instance=prepayment, queryset=queryset.filter(itemType=4), form_kwargs={'accounting': accounting, 'itemType': 4, 'expenseItemType': prepayment.imprestAccount_id, 'lockLevel': lockLevel })
-        purchaseOrderExpenses = ItemsFormSet(prefix='purchase-order', instance=prepayment, queryset=queryset.filter(itemType=5), form_kwargs={'accounting': accounting, 'itemType': 5, 'expenseItemType': prepayment.imprestAccount_id, 'lockLevel': lockLevel })
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()  # здесь отрабатывает apply_action и может поменяться lock_level
+        kwargs['accounting'] = self.accounting
+        kwargs['lock_level'] = self.lock_level
+        return kwargs
 
-        attachments = AttachmentFormSet(prefix='attachment', instance=prepayment)
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context.update({
+            'title': 'Заявление',
+            'lockLevel': self.lock_level,
+            'carryover_request': Request.objects.filter(carryOverPrepayment=self.object).first(),
+        })
+        return context
 
-    context = {
-        'form': form,
-        'title': 'Заявление',
-        'travelExpenses': travelExpenses,
-        'orgServices': orgServices,
-        'iventoryItems': iventoryItems,
-        'services': services,
-        'presentationExpenses': presentationExpenses,
-        'purchaseOrderExpenses': purchaseOrderExpenses,
-        'attachments': attachments,
-        'lockLevel': lockLevel,
-        'carryover_request': carryover_request
-    }
-    return render(request, 'advanceReport/edit.html', context)
+    def get_success_url(self):
+        url = super().get_success_url()
+        return '%s?%s' % (url, urlencode({'imprestAccount': self.object.imprestAccount_id}))
+    
+    # ---------- action'ы (без валидации и сохранения) ----------
 
+    def apply_action(self, data, action):
+        if action == 'lock' and self.lock_level < 2:
+            data['approveActionDate'] = datetime.now()
+            self.lock_level = 1
+        elif action == 'unlock' and self.lock_level < 2:
+            data['approveDate'] = None
+            # Кнопка «корректировка проводки»: удаляем проводки и факты
+            self.delete_facts_and_entries()
+            self.lock_level = 0
+        else:
+            processActionNew(data, self.object, self.accounting)
 
-def processFormset(formset):
-    for el in formset.save(commit=False):
-        el.save()
-    for deletedEl in formset.deleted_forms:
-        if deletedEl.instance.id is not None:
-            deletedEl.instance.delete()
+    def delete_facts_and_entries(self):
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(queries.DELETE_ENTRIES_SQL, [self.object.id])
+            cursor.execute(queries.DELETE_FACTS_SQL, [self.object.id])
+
+    # ---------- сохранение ----------
+
+    @transaction.atomic
+    def form_valid(self, form):
+        prepayment = form.instance  # уже заполнен данными формы после валидации
+        user = self.request.user
+        full_name = self.get_user_full_name()
+
+        if prepayment.reportStatus_id == 3:  # «Согласован»
+            prepayment.updatedByAccountant = full_name
+            prepayment.status_id = 3
+            now = datetime.now()
+            # На reportDate опирается бух справка (договорённость 2025.07.02)
+            if prepayment.reportDate is None:
+                prepayment.reportDate = now
+            if prepayment.approveDate is None:
+                prepayment.approveDate = now
+            # СОМНИТЕЛЬНО: номер генерируется по дате согласования
+            if prepayment.reportNum is None:
+                max_num = (Prepayment.objects
+                           .filter(imprestAccount_id=prepayment.imprestAccount_id,
+                                   approveDate__year=now.year)
+                           .aggregate(Max('reportNum'))['reportNum__max'])
+                prepayment.reportNum = 1 if max_num is None else max_num + 1
+        elif prepayment.reportStatus_id == 2 and not self.accounting:  # «Подготовлен»
+            prepayment.createdBy = user.username
+            prepayment.createdByFullName = full_name
+            prepayment.createdAt = datetime.now()
+
+        prepayment.lockLevel = self.lock_level
+        response = super().form_valid(form)  # form.save() + self.object
+        self.rebuild_facts_and_entries(self.object)
+        return response
+
+    def rebuild_facts_and_entries(self, prepayment):
+        status = prepayment.reportStatus_id
+        with connection.cursor() as cursor:
+            if (status is None or status <= 3) and prepayment.lockLevel == 1:
+                cursor.execute(queries.DELETE_FACTS_SQL, [prepayment.id])
+                cursor.execute(queries.DELETE_ENTRIES_SQL, [prepayment.id])
+
+            # Израсходовано всего, учётные суммы, коды счетов
+            cursor.execute(queries.UPDATE_SUMS_SQL, [prepayment.id])
+
+            if status == 3 and prepayment.lockLevel == 1:
+                # Факты и проводки только после кнопки «подтвердить проводки» (lock=1)
+                cursor.execute(ADD_FACTS, [prepayment.id, prepayment.id])
+                cursor.execute(ADD_ACCOUNTING_ENTRIES, [prepayment.id])
+            elif status == 5:
+                # Сторно: ADD_ACCOUNTING_ENTRIES исключает уже сгенерированные
+                cursor.execute(queries.DELETE_STORNO_ENTRIES_SQL, [prepayment.id])
+                cursor.execute(queries.ADD_ACCOUNTING_ENTRIES, [prepayment.id])
 
 
 def deletePrepayment(request, id):

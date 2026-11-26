@@ -1,9 +1,10 @@
 {% load prepayment_extras %}
 {% load widget_tweaks %}
-{% with item_type=itemType|stringformat:'s' is_accountant=items.form_kwargs.accounting storno=entity.isStorno.value nolock=lockLevel|yesno:',autocomplete:off' locked_attr=entity.isStorno.value|yesno:'autocomplete:off,readonly' %}
+{% with storno=entity.isStorno.value nolock=lockLevel|yesno:',autocomplete:off' locked_attr=entity.isStorno.value|yesno:'autocomplete:off,readonly' %}
   {% with ro=nolock|default:locked_attr %}
     <tr style="{% if storno %}--bs-table-bg:{% if entity.accountingSum.value|stringformat:'s'|slice:':1' == '-' %}indianred{% else %}cadetblue{% endif %};{% endif %}">
       {{ entity.id }}
+      {{ entity.DELETE.as_hidden }}
       {{ entity.isStorno.as_hidden }}
       {{ entity.approveDate|add_class:'entity-approve-date'|attr:'type:hidden' }}
       {% if item_type == '0' %}

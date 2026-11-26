@@ -86,13 +86,15 @@ class NestedFormsMixin:
             else None
         )
 
-        return config['formset_class'](
+        formset = config['formset_class'](
             data,
             instance=self.instance,
             prefix=prefix,
             queryset=config.get('queryset'),
             **config.get('extra_kwargs', {}),
         )
+        formset.title = config.get('title') or suffix
+        return formset
 
     def get_nested_formsets(self):
         return [
@@ -161,3 +163,18 @@ class TypedInlineFormSet(forms.BaseInlineFormSet):
         if getattr(form.instance, self.type_field) != self.type_value:
             setattr(form.instance, self.type_field, self.type_value)
         return form
+
+class BootstrapFormMixin:
+    """Добавляет form-control ко всем полям формы."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field in self.fields.values():
+            widget = field.widget
+            # чекбоксы и радио в Bootstrap 5 используют form-check-input
+            if isinstance(widget, (forms.CheckboxInput, forms.RadioSelect)):
+                css = 'form-check-input'
+            elif isinstance(widget, forms.Select):
+                css = 'form-select'
+            else:
+                css = 'form-control'
+            widget.attrs.setdefault('class', css)

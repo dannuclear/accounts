@@ -33,7 +33,7 @@ class LoggingMiddleware:
         request = WSGIRequest(environ)
         try:
             if django.conf.settings.DEBUG:
-                remote_user = request.COOKIES.get('username')
+                remote_user = request.COOKIES.get('username', 'buh')
                 if remote_user in ['buh', 'admin', 'norms', 'chief', 'user', 'z12345', 'z57098001', 'z00000075']:
                     request.META['REMOTE_USER'] = remote_user
             os.environ['KRB5CCNAME'] = request.META['KRB5CCNAME']

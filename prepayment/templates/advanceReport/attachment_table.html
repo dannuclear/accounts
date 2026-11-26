@@ -1,0 +1,45 @@
+{% load widget_tweaks %}
+
+<table class="table table-bordered table-sm text-center">
+    <thead>
+        <th>Наименование</th>
+        <th style="width: 10%;">Дата прикрепления</th>
+        <th>Просмотр</th>
+        <th style="width: 40%;">Загрузить</th>
+        <th style="width: 3%;"></th>
+    </thead>
+    <tbody class="{{ formset.prefix }}-container">
+        {% include 'shared/formset_deleted.html' with formset=formset %}
+        {% for attachment in formset %}
+            {% if not attachment.DELETE.value %}
+                <tr class="{{ attachments.prefix }}-form">
+                    {{ attachment.id }}
+                    {{ attachments.DELETE.as_hidden }}
+                    <td>
+                        {{ attachment.name|add_class:'form-control form-control-sm file-name'|add_error_class:'is-invalid'|attr:'autocomplete:off' }}
+                    </td>
+                    <td>
+                        {{ attachment.date|add_class:'form-control form-control-sm datepeeker file-date'|add_error_class:'is-invalid'|attr:'autocomplete:off' }}
+                    </td>
+                    <td>
+                        {% if attachment.file.value is not None %}
+                            <a href="{{ attachment.file.value.url }}"
+                               target="__blank"
+                               title="{{ attachment.file.value }}">Просмотр</a>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <input type="file"
+                               name="{{ attachment.file.html_name }}"
+                               class="form-control-file" />
+                    </td>
+                    <td>
+                        <button type="button" class="btn btn-sm btn-outline-danger row-delete">
+                            <i class="fa-light fa-trash"></i>
+                        </button>
+                    </td>
+                </tr>
+            {% endif %}
+        {% endfor %}
+    </tbody>
+</table>

@@ -1,5 +1,5 @@
 {% load widget_tweaks %}
-{% with item_type=itemType|stringformat:'s' is_accountant=items.form_kwargs.accounting %}
+{% with item_type=items.type_value|stringformat:'s' %}
   <table class="table table-bordered table-sm text-center"
          style="font-size: 0.7em">
     <thead>
@@ -50,14 +50,16 @@
           {% endif %}
           <tr id="{{ item.prefix }}" class="{{ items.prefix }}-form">
             {% if item_type == '2' %}
-              {% include 'shared/formset_deleted.html' with formset=item.inventoryItems %}
+              {% include 'shared/formset_deleted.html' with formset=item.item_formset %}
             {% endif %}
             {{ item.id }}
             {{ item.DELETE.as_hidden }}
+            {% comment %} {{ item.itemType|add_class:"item-type"|attr:"type:hidden" }} {% endcomment %}
+
             <input type="hidden"
                    name="{{ item.itemType.html_name }}"
                    class="item-type"
-                   value="{{ itemType }}" />
+                   value="{{ item_type }}" />
             {% if item_type in '234' %}
               {{ item.sypherDate|add_class:"sypher-date"|attr:"type:hidden" }}
               {{ item.comment|add_class:"comment"|attr:"type:hidden" }}
@@ -92,7 +94,7 @@
               {{ item.partVAT|add_class:"part-vat"|attr:"type:hidden" }}
             {% endif %}
             <td>
-              <p class="text-center m-0" style="font-size: 1.4em;">{{ forloop.counter }}</p>
+              <h4 class="text-center m-0">{{ forloop.counter }}</h4>
             </td>
             <td>{{ item.approveDocDate|add_class:'form-control form-control-sm datepeeker doc-date'|attr:'autocomplete:off'|add_error_class:'is-invalid' }}</td>
             <td>{{ item.approveDocNum|add_class:'form-control form-control-sm doc-num'|attr:'autocomplete:off'|add_error_class:'is-invalid' }}</td>
@@ -156,16 +158,16 @@
               {% endif %}
             </td>
           </tr>
-          {% if is_accountant and item_type != '1' %}
+          {% if item.entity_formset %}
             <tr class="{{ item.prefix }}" data-parent-id="{{ item.prefix }}">
               <td colspan="2" class="text-end">
                 {% if not lockLevel %}
                   <button type="submit"
                           class="btn btn-sm btn-outline-primary h-100 btn-add-entity-row"
-                          data-prefix="{{ item.entities.prefix }}">Заполнить</button>
+                          data-prefix="{{ item.entity_formset.prefix }}">Заполнить</button>
                 {% endif %}
               </td>
-              <td colspan="12" style="background-color: burlywood;">{% include 'advanceReport/entityTable.html' with formset=item.entities itemType=itemType %}</td>
+              <td colspan="12" style="background-color: burlywood;">{% include 'advanceReport/entityTable.html' with formset=item.entity_formset %}</td>
             </tr>
           {% endif %}
         {% endif %}

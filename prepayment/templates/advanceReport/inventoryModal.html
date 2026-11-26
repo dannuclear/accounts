@@ -20,24 +20,24 @@
             </div>
           </div>
 
-          {% if itemType == 2 %}
+          {% if item.item_formset %}
             <div class="col-sm-12 p-1">
               <div class="row g-1">
                 <div class="col-sm-12 p-1 rounded" style="background: gainsboro;">
                   {% if not lockLevel %}
-                    <button class="btn btn-sm btn-outline-primary btn-add-entity-row" data-prefix="{{ item.prefix }}-item">Добавить</button>
+                    <button type="submit" class="btn btn-sm btn-outline-primary btn-add-entity-row" data-prefix="{{ item.prefix }}-item">Добавить</button>
                   {% endif %}
                 </div>
               </div>
 
-              {% for del in item.inventoryItems %}
+              {% comment %} {% for del in item.inventoryItems %}
                 {% if del.DELETE.value %}
                   {{ del.id }}
                   {{ del.DELETE.as_hidden }}
                 {% endif %}
-              {% endfor %}
+              {% endfor %} {% endcomment %}
 
-              {% for inventoryItem in item.inventoryItems %}
+              {% for inventoryItem in item.item_formset %}
                 {{ inventoryItem.id }}
                 {% if not inventoryItem.DELETE.value %}
                 <div class="row rounded p-1 mt-1 mx-1" style="background: cadetblue;">
@@ -83,7 +83,7 @@
 
                   <div class="col-auto p-1 d-flex">
                     {% if not lockLevel %}
-                      <button class="btn btn-sm btn-outline-danger btn-delete-row align-self-stretch" data-prefix="{{ inventoryItem.prefix }}"><i class="fa-light fa-trash" ></i></button>
+                      <button type="submit" class="btn btn-sm btn-outline-danger btn-delete-row align-self-stretch" data-prefix="{{ inventoryItem.prefix }}"><i class="fa-light fa-trash" ></i></button>
                     {% endif %}
                   </div>
                 </div>

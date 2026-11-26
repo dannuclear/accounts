@@ -144,3 +144,45 @@ WHERE 	p.distrib_salary_date IS NOT NULL
 	AND p.emp_div_num IS NOT NULL 
 	AND p.emp_num IS NOT NULL
 	AND p.id in (%s)'''
+
+# Для AdvanceReport
+UPDATE_SUMS_SQL = """
+    UPDATE prepayment SET
+        spended_sum = (
+            SELECT SUM(item.expense_sum_rub)
+            FROM advance_report_item item
+            WHERE item.prepayment_id = prepayment.id AND item.item_type != 1
+        ),
+        report_accounting_sum = (
+            SELECT SUM(entity.accounting_sum)
+            FROM advance_report_item_entity entity
+            INNER JOIN advance_report_item item ON item.id = entity.advance_report_item_id
+            WHERE item.prepayment_id = prepayment.id
+        ),
+        account_codes = (
+            SELECT STRING_AGG(DISTINCT arie.credit_account::text, ',')
+            FROM advance_report_item_entity arie
+            INNER JOIN advance_report_item ari ON ari.id = arie.advance_report_item_id
+            WHERE arie.credit_account::text LIKE '71%%' AND ari.prepayment_id = prepayment.id
+        )
+    WHERE id = %s
+"""
+
+DELETE_FACTS_SQL = """
+    DELETE FROM fact USING prepayment p
+    WHERE fact.prepayment_id = p.id AND p.id = %s AND p.lock_level < 2
+"""
+
+DELETE_ENTRIES_SQL = """
+    DELETE FROM accounting_entry ae USING prepayment p
+    WHERE ae.prepayment_id = p.id AND p.id = %s AND p.lock_level < 2
+"""
+
+# Для сторно: удаляем проводки, пока отчёт не заблокирован, либо уже сторнированные
+DELETE_STORNO_ENTRIES_SQL = """
+    DELETE FROM accounting_entry ae USING prepayment p, advance_report_item_entity aeie
+    WHERE ae.prepayment_id = p.id
+      AND ae.advance_report_item_entity_id = aeie.id
+      AND p.id = %s
+      AND (p.lock_level < 2 OR aeie.is_storno = 1)
+"""

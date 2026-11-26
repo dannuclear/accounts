@@ -22,7 +22,7 @@ def processActionNew(data, prepayment, accounting):
         # Если заполняем бухгалтерские записи
         if prefix.endswith('entity'):
             # Бухгалтерские записи по командировке
-            if prefix.startswith('travel-expense'):
+            if prefix.startswith('travel_expense'):
                 fillTravelExpenseEntity(data, prefix, prepayment)
             # Бухгалтерские записи по оплате работ, услуг
             elif prefix.startswith('service'):
@@ -31,7 +31,7 @@ def processActionNew(data, prepayment, accounting):
             elif prefix.startswith('presentation'):
                 fillPresentationEntity(data, prefix, prepayment)
             # Бухгалтерские записи по "Оплата заказ-наряда"
-            elif prefix.startswith('purchase-order'):
+            elif prefix.startswith('purchase_order'):
                 fillPurchaseOrderEntity(data, prefix, prepayment)
             # Если добавляем запись "Приобретение ТМЦ"
             elif prefix.startswith('inventory'):
@@ -112,7 +112,7 @@ def stornoEntity(data, prefix, prepayment, accounting):  # Сторнирова�
 
 def splitPurchaseOrder (data, prefix, prepayment, accounting):
     itemPrefix = prefix
-    formPrefix = 'purchase-order'
+    formPrefix = 'purchase_order'
     currentNum = getTotalForms(data, formPrefix)
 
     service1Sum = parseDecimal(data['%s-service1Sum' % (itemPrefix)])

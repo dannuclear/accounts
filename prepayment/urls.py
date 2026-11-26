@@ -13,7 +13,9 @@ urlpatterns = [
     path('prepayments/<id>/delete', views.deletePrepayment),
 
     path('advanceReports', views.advanceReports, name='advanceReports'),
-    path('advanceReports/<id>', views.editAdvanceReport, name='editAdvanceReport'),
+    # path('advanceReports/<id>', views.editAdvanceReport, name='editAdvanceReport'),
+    path('advanceReports/<int:pk>', views.AdvanceReportUpdateView.as_view(), name='editAdvanceReport'),
+
     path('advanceReports/<id>/print', views.pdfAdvanceReport, name='pdfAdvanceReport'),
     path('advanceReports/<id>/html', views.htmlAdvanceReport, name='htmlAdvanceReport'),
     path('advanceReports/<id>/pdf', views.pdfAdvanceReport, name='pdfAdvanceReport'),
