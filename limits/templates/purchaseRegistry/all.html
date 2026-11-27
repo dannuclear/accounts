@@ -17,6 +17,9 @@
     <div class="col-2">
       {% include 'purchaseRegistry/limit_filter.html' %}
     </div>
+    <div class="col-3">
+      {% include 'purchaseRegistry/purchase_method_filter.html' %}
+    </div>
   </div>
 
   <table id="purchase-justification-table" class="table table-sm table-bordered table-hover dataTable dtr-inline w-100 table-header-sm">
@@ -26,17 +29,14 @@
         <th style="width: 8%">ИНН</th>
         <th style="width: auto">Контрагент</th>
         <th style="width: 8%">Количество</th>
-        <th style="width: 8%">Сумма за квартал</th>
-        <th style="width: 8%">Лимит за квартал</th>
+        <th style="width: 8%">Сумма</th>
+        <th style="width: 8%">Лимит</th>
         <th style="width: 8%">Остаток/Перерасход</th>
-        <th style="width: 8%">Сумма за период</th>
-        <th style="width: 2%"></th>
-        <th style="width: 2%"></th>
       </tr>
     </thead>
   </table>
 
-  <script type="text/javascript">
+  <script>
     $(document).ready(function () {
       const table = $('#purchase-justification-table').DataTable({
         ajax: {
@@ -49,9 +49,10 @@
             }
             d.grouping = $('#grouping-select').val()
             d.limit = $('#limit-select').val()
+            d.purchase_method = $('#purchase-method-select').val()
           }
         },
-        rowId: 'contractor_id',
+        rowId: 'row_id',
         columns: [
           {
             data: 'period'
@@ -66,30 +67,39 @@
             data: 'count'
           },
           {
-            data: 'quarter_amount', render: $.fn.dataTable.render.number( ' ', ',', 2 )
+            data: 'amount', render: $.fn.dataTable.render.number(' ', ',', 2)
           },
           {
-            data: 'quarterly_limit_amount', render: $.fn.dataTable.render.number( ' ', ',', 2 )
+            data: 'limit', render: $.fn.dataTable.render.number(' ', ',', 2)
           },
           {
-            data: 'remaining', render: $.fn.dataTable.render.number( ' ', ',', 2 )
+            data: 'remaining', render: $.fn.dataTable.render.number(' ', ',', 2)
           },
-          {
-            data: 'amount', render: $.fn.dataTable.render.number( ' ', ',', 2 )
-          },
-          editColumn("{% url 'purchase_justifications' %}", null),
-          deleteColumn("{% url 'purchase_justifications' %}", null, 'Удалить обоснование?')
         ],
-        buttons: [addButton("{% url 'purchase_justifications' %}")],
         createdRow: function (row, data, dataIndex) {
           $(row).css('height', '32px')
-          const limit = parseFloat(data.quarterly_limit_amount)
-          const amount = parseFloat(data.quarter_amount)
-
-          if (!isNaN(limit) && !isNaN(amount) && amount > limit) {
+          if (data.is_exceeded) {
             $(row).addClass('table-danger')
           }
         }
+      })
+
+      $.fn.dataTable.ext.search.push(function (settings, data, dataIndex) {
+        if (settings.nTable.id !== 'purchase-justification-table') {
+          return true
+        }
+
+        const method = $('#purchase-method-select').val()
+        if (method === 'all') {
+          return true
+        }
+
+        const row = table.row(dataIndex).data()
+        return Number(row.amount) > 0
+      })
+
+      purchaseMethodFilter.find('select').on('change', function () {
+        table.ajax.reload()
       })
     
       yearMonthFilter.find('select').on('change', function (e) {

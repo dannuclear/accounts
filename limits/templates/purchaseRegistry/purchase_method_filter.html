@@ -1,0 +1,32 @@
+<div id="purchase-method-filter" class="input-group input-group-sm">
+  <span class="input-group-text">Способ закупки</span>
+
+  <select id="purchase-method-select" class="form-select">
+    <option value="all">Все</option>
+    <option value="cash">НАЛ</option>
+    <option value="cashless">БЕЗНАЛ</option>
+  </select>
+
+  <button type="button" class="btn btn-sm btn-outline-success">X</button>
+</div>
+
+<script>
+  const purchaseMethodFilter = $('#purchase-method-filter')
+
+  $(document).ready(function () {
+    {% if save_state|default_if_none:True %}
+      const storedPurchaseMethod = localStorage.getItem('purchaseMethodFilter')
+      if (storedPurchaseMethod) {
+        $('#purchase-method-select').val(storedPurchaseMethod)
+      }
+
+      purchaseMethodFilter.find('select').on('change', function () {
+        localStorage.setItem('purchaseMethodFilter', $(this).val())
+      })
+    {% endif %}
+
+    purchaseMethodFilter.find('button').on('click', function () {
+      $('#purchase-method-select').val('all').trigger('change')
+    })
+  })
+</script>

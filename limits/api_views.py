@@ -1,23 +1,39 @@
 from datetime import datetime
 
 from rest_framework import mixins, viewsets
-from django.db.models import Avg, Count, DecimalField, Max, Min, OuterRef, Subquery, Sum, CharField
+from rest_framework.exceptions import ValidationError
+from django.db.models import (
+    Avg,
+    Case,
+    CharField,
+    Count,
+    DateField,
+    DecimalField,
+    Exists,
+    ExpressionWrapper,
+    F,
+    Max,
+    Min,
+    OuterRef,
+    Q,
+    Subquery,
+    Sum,
+    Value,
+    When,
+)
 from django.contrib.postgres.aggregates import StringAgg
-from django.db.models import Count, DateField, F, Sum
 
 from guide.filters import StatusFilter
 from limits.filters import AcquisitionMethodFilter
 from main.helpers import is_user_in_group
 from .models import PurchaseJustification, PurchaseJustificationContractor, PurchaseLimit
-from django.db.models.functions import ExtractQuarter, ExtractYear, TruncMonth, TruncQuarter, TruncYear
-from django.db.models import Sum, Count, DateField
-from django.db.models import F, Value
+from django.db.models.functions import TruncMonth, TruncQuarter, TruncYear
+from django.db.models.functions import Coalesce
 from django.db.models.functions import Concat
-from rest_framework import viewsets
 
-from limits.models import PurchaseJustification
 from limits.serializer import PurchaseJustificationSerializer, PurchaseLimitSerializer, PurchaseRegistryItemSerializer
 from main.filters import EmployeeNumberDivisionFilter, UniversalPeriodFilter
+from prepayment.models import AdvanceReportItem
 
 
 class PurchaseJustificationViewSet(viewsets.ModelViewSet):
@@ -102,38 +118,50 @@ GROUPING_TRUNC = {
 }
 
 
-quarterly_queryset = (
-    PurchaseJustificationContractor.objects
-    .exclude(purchase_date__isnull=True)
-    .annotate(
-        q_year=ExtractYear('purchase_date'),
-        q_quarter=ExtractQuarter('purchase_date'),
+def actual_purchase_amount_subquery(method=None):
+    queryset = (
+        AdvanceReportItem.objects
+        .filter(
+            prepayment__request__purchase_justification_id=OuterRef('justification_id'),
+            contractor_id=OuterRef('contractor_id'),
+            expenseSumRub__isnull=False,
+        )
     )
-    .filter(
-        contractor_id=OuterRef('contractor_id'),
-        q_year=OuterRef('period_year'),
-        q_quarter=OuterRef('period_quarter'),
-    )
-    .values(
-        'contractor_id',
-        'q_year',
-        'q_quarter',
-    )
-    .annotate(
-        quarter_amount=Sum('amount')
-    )
-    .values('quarter_amount')[:1]
-)
+    if method is not None:
+        queryset = queryset.filter(purchase_method=method)
 
-limit_subquery = (
-    PurchaseLimit.objects
-    .filter(
-        period='quarter',
-        effective_date__lte=OuterRef('purchase_date'),
+    return (
+        queryset
+        .order_by()
+        .values('contractor_id')
+        .annotate(amount=Sum('expenseSumRub'))
+        .values('amount')[:1]
     )
-    .order_by('-effective_date')
-    .values('amount')[:1]
-)
+
+
+def period_limit_aggregate(grouping, method):
+    limit_period = (
+        PurchaseLimit.Period.YEAR
+        if grouping == 'year'
+        else PurchaseLimit.Period.QUARTER
+    )
+    limit_subquery = (
+        PurchaseLimit.objects
+        .filter(
+            method=method,
+            period=limit_period,
+            effective_date__lte=OuterRef('purchase_date'),
+        )
+        .order_by('-effective_date')
+        .values('amount')[:1]
+    )
+    limit_for_purchase = Subquery(limit_subquery, output_field=DecimalField())
+    if grouping == 'month':
+        limit_for_purchase = ExpressionWrapper(
+            limit_for_purchase / Value(3),
+            output_field=DecimalField(max_digits=14, decimal_places=2),
+        )
+    return Avg(limit_for_purchase)
 
 
 class PurchaseRegistryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
@@ -146,6 +174,9 @@ class PurchaseRegistryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         month_from = request.query_params.get('monthFrom')
         month_to = request.query_params.get('monthTo')
         limit_filter = request.query_params.get('limit')
+        purchase_method = request.query_params.get('purchase_method') or PurchaseLimit.Method.ALL
+        if purchase_method not in PurchaseLimit.Method.values:
+            raise ValidationError({'purchase_method': 'Unsupported purchase method.'})
 
         queryset = PurchaseJustificationContractor.objects.exclude(purchase_date__isnull=True)
 
@@ -157,6 +188,31 @@ class PurchaseRegistryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
             queryset = queryset.filter(purchase_date__month__lte=month_to)
 
         trunc_func = GROUPING_TRUNC.get(grouping, TruncMonth)
+        limit_period = (
+            PurchaseLimit.Period.YEAR
+            if grouping == 'year'
+            else PurchaseLimit.Period.QUARTER
+        )
+
+        actual_method = None if purchase_method == PurchaseLimit.Method.ALL else purchase_method
+        actual_amount = Subquery(
+            actual_purchase_amount_subquery(actual_method),
+            output_field=DecimalField(),
+        )
+        has_actual_expenses = AdvanceReportItem.objects.filter(
+            prepayment__request__purchase_justification_id=OuterRef('justification_id'),
+            contractor_id=OuterRef('contractor_id'),
+            expenseSumRub__isnull=False,
+        )
+        
+        plan_amount = Case(
+            When(
+                condition=~Exists(has_actual_expenses),
+                then=F('amount'),
+            ),
+            default=Value(0, output_field=DecimalField()),
+            output_field=DecimalField(),
+        )
 
         queryset = (
             queryset
@@ -165,30 +221,36 @@ class PurchaseRegistryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
                     'purchase_date',
                     output_field=DateField()
                 ),
-                period_year=ExtractYear('purchase_date'),
-                period_quarter=ExtractQuarter('purchase_date'),
-                quarter_amount=Subquery(
-                    quarterly_queryset,
-                    output_field=DecimalField()
-                ),
-                quarterly_limit_amount=Subquery(
-                    limit_subquery,
-                    output_field=DecimalField()
-                )
+            )
+            .annotate(
+                actual_per_position=actual_amount,
+                planned_per_position=plan_amount,
             )
             .values(
                 'contractor_id',
                 'contractor__short_name',
                 'contractor__inn',
                 'period',
-                'period_year',
-                'period_quarter',
-                'quarter_amount'
             )
             .annotate(
-                amount=Sum('amount'),
+                actual_amount=Sum('actual_per_position'),
+                planned_amount=Sum('planned_per_position'),
                 count=Count('id'),
-                quarterly_limit_amount=Avg('quarterly_limit_amount')
+                limit=period_limit_aggregate(grouping, purchase_method),
+            )
+            .annotate(
+                amount=(
+                    Coalesce(
+                        'actual_amount',
+                        Value(0, output_field=DecimalField()),
+                        output_field=DecimalField(),
+                    )
+                    + Coalesce(
+                        'planned_amount',
+                        Value(0, output_field=DecimalField()),
+                        output_field=DecimalField(),
+                    )
+                ),
             )
             .order_by(
                 'contractor__short_name',
@@ -197,16 +259,21 @@ class PurchaseRegistryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         )
 
         if limit_filter:
+            exceeded = Q(
+                limit__isnull=False,
+                amount__gt=F('limit'),
+            )
             if limit_filter == 'exceeded':
-                queryset = queryset.filter(quarter_amount__gt=F('quarterly_limit_amount'))
+                queryset = queryset.filter(exceeded)
 
             elif limit_filter == 'not_exceeded':
-                queryset = queryset.filter(quarter_amount__lte=F('quarterly_limit_amount'))
+                queryset = queryset.filter(
+                    Q(limit__isnull=False) & ~exceeded
+                )
 
         return queryset
 
     def get_serializer_context(self):
         context = super().get_serializer_context()
         context['grouping'] = self.request.query_params.get('grouping', 'month')
-        context['quarterly_limit'] = self.request.query_params.get('quarterly_limit', 0)
         return context

@@ -1,5 +1,3 @@
-from decimal import Decimal
-
 from rest_framework import serializers
 
 from guide.serializers import StatusSerializer
@@ -38,26 +36,40 @@ class PurchaseJustificationSerializer(serializers.ModelSerializer):
 
 
 class PurchaseRegistryItemSerializer(serializers.Serializer):
+    row_id = serializers.SerializerMethodField()
     contractor_id = serializers.IntegerField()
     contractor__short_name = serializers.CharField()
     contractor__inn = serializers.CharField()
     period = serializers.SerializerMethodField()
-    amount = serializers.DecimalField(max_digits=14, decimal_places=2)
-    quarter_amount = serializers.DecimalField(max_digits=14, decimal_places=2)
-    quarterly_limit_amount = serializers.DecimalField(max_digits=14, decimal_places=2)
+    amount = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+    )
+    limit = serializers.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        allow_null=True,
+    )
     count = serializers.IntegerField()
     remaining = serializers.SerializerMethodField()
+    is_exceeded = serializers.SerializerMethodField()
 
     MONTHS_RU = ['', 'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
                  'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',]
 
-    def get_remaining(self, obj):
-        limit = self.context.get('quarterly_limit')
+    def get_row_id(self, obj):
+        return f"{obj['contractor_id']}-{obj['period'].isoformat()}"
 
+    def get_remaining(self, obj):
+        limit = obj['limit']
         if limit is None:
             return None
 
-        return Decimal(limit) - obj['quarter_amount']
+        return limit - obj['amount']
+
+    def get_is_exceeded(self, obj):
+        limit = obj['limit']
+        return limit is not None and obj['amount'] > limit
 
     def get_period(self, obj):
         period = obj.get('period')
@@ -73,6 +85,9 @@ class PurchaseRegistryItemSerializer(serializers.Serializer):
             return f"{quarter} кв. {period.year}"
         else:  # month
             return f"{self.MONTHS_RU[period.month]} {period.year}"
+        
+    class Meta:
+        datatables_always_serialize = ('is_exceeded',)
 
 
 class PurchaseLimitSerializer(serializers.ModelSerializer):

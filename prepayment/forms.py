@@ -358,7 +358,7 @@ class AdvanceReportForm (NestedFormsMixin, forms.ModelForm):
         documents = list(Document.objects.order_by('id'))
         contractors = Contractor.objects.filter(
             purchasejustificationcontractor__justification=instance.request.purchase_justification
-        )
+        ) if instance.request and instance.request.purchase_justification else Contractor.objects.none()
         
         def items(suffix, item_type, title):
             return {

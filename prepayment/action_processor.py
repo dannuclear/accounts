@@ -238,7 +238,7 @@ def fillTravelExpenseEntity(data, prefix, prepayment):  # Заполняем б�
         for purpose in PrepaymentPurpose.objects.filter(prepayment=prepayment):
             hasPurposes = True
             hasExpenseItems = False
-            data['%s-%s-deptExpense' % (prefix, currentNum)] = purpose.deptExpense
+            data['%s-%s-deptExpense' % (prefix, currentNum)] = purpose.deptExpense or 0
             data['%s-%s-expenseCode' % (prefix, currentNum)] = purpose.expenseCode_id
             # Дебет/Шифр отнесения затрат/счет/субсчет
             data['%s-%s-debitAccount' % (prefix, currentNum)] = purpose.account
