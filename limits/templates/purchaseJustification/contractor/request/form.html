@@ -16,7 +16,8 @@
     </div>
 
     <div class="col-12">
-      {% include 'shared/formset.html' with formset=form.item_formset title='ТМЦ по заявке' add_label='Добавить ТМЦ по заявке' bg_color='#376aad' form_template='purchaseJustification/contractor/request/item/form.html' %}
+      {% comment %}{% include 'shared/formset.html' with formset=form.item_formset title='ТМЦ по заявке' add_label='Добавить ТМЦ по заявке' bg_color='#376aad' form_template='purchaseJustification/contractor/request/item/form.html' %}{% endcomment %}
+      {% include 'purchaseJustification/contractor/request/item/table.html' with formset=form.item_formset title='ТМЦ по заявке' add_label='Добавить ТМЦ по заявке' bg_color='#376aad' %}
     </div>
   </div>
 </div>

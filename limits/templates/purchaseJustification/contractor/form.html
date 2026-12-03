@@ -26,7 +26,8 @@
     </div>
 
     <div class="col-12">
-      {% include 'shared/formset.html' with formset=form.service_formset title='Услуги' add_label='Добавить услугу' bg_color='#5c723c' form_template='purchaseJustification/contractor/request/item/form.html' %}
+      {% comment %}{% include 'shared/formset.html' with formset=form.service_formset title='Услуги' add_label='Добавить услугу' bg_color='#5c723c' form_template='purchaseJustification/contractor/request/item/form.html' %}{% endcomment %}
+      {% include 'purchaseJustification/contractor/request/item/table.html' with formset=form.service_formset title='Услуги' add_label='Добавить услугу' bg_color='#5c723c' %}
     </div>
   </div>
 </div>

@@ -8,8 +8,10 @@ from django.views import View
 from django.views.generic import CreateView, TemplateView, UpdateView
 from django.shortcuts import get_object_or_404
 from guide.models import Status
+from integration.models import Employee
 from limits.forms import PurchaseJustificationForm, PurchaseLimitForm
 from limits.models import AcquisitionMethod, PurchaseJustification, PurchaseJustificationContractor, PurchaseLimit
+from main.utils import get_emp_num
 from prepayment.action_processor import addItem
 from django.core.files.base import ContentFile
 
@@ -89,6 +91,15 @@ class PurchaseJustificationCreateView(PurchaseJustificationActionMixin, CreateVi
     form_class = PurchaseJustificationForm
     template_name = 'purchaseJustification/edit.html'
     success_url = reverse_lazy('purchase_justifications')
+
+    def get_form(self, form_class=None):
+        form = super().get_form(form_class)
+        emp_num = get_emp_num(self.request.user)
+        employee = Employee.objects.filter(empOrgNo=emp_num).first() if emp_num else None
+        if employee is not None:
+            form.instance.employee = employee
+            form.initial['employee'] = employee.pk
+        return form
 
     def form_valid(self, form):
         form.instance.created_by = self.request.user.username

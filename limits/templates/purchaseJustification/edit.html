@@ -285,7 +285,7 @@
       })
     
       $('.cnt-input, .price-input').on('change', function (e) {
-        const tr = $(e.currentTarget).closest('div.row')
+        const tr = $(e.currentTarget).closest('tr, div.row')
         const cntInput = tr.find('.cnt-input')
         const priceInput = tr.find('.price-input')
         const totalInput = tr.find('.total-input')

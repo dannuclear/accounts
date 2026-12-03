@@ -1,0 +1,16 @@
+{% extends 'shared/formset_table.html' %}
+{% load widget_tweaks %}
+{% block header %}
+    <th scope="col" style="width: 80px">№ п/п</th>
+    <th scope="col">Наименование</th>
+    <th scope="col" style="width: 100px">Количество</th>
+    <th scope="col" style="width: 150px">Цена</th>
+    <th scope="col" style="width: 150px">Сумма</th>
+{% endblock %}
+{% block row %}
+    <td class="text-center">{{ forloop.counter }}</td>
+    <td>{{ form.name|add_class:'form-control form-control-sm'|add_error_class:'is-invalid'|attr:'autocomplete:off' }}</td>
+    <td>{{ form.quantity|add_class:'form-control form-control-sm cnt-input text-end'|add_error_class:'is-invalid'|attr:'autocomplete:off' }}</td>
+    <td>{{ form.price|add_class:'form-control form-control-sm price-input text-end'|add_error_class:'is-invalid'|attr:'autocomplete:off' }}</td>
+    <td>{{ form.amount|add_class:'form-control form-control-sm total-input text-end'|add_error_class:'is-invalid'|attr:'autocomplete:off'|attr:'readonly' }}</td>
+{% endblock %}
