@@ -213,8 +213,13 @@
         if (block.data('limitCheckToken') !== token) return
 
         const currentTotal = parseFloat(block.find('.contractor-total').val().replace(/,/g, '.')) || 0
-        const limits = limitsResponse[0].results
+        const limits = limitsResponse[0].results.filter(l => l.method !== 'once')
         const messages = []
+
+        const onceLimit = limits.find(l => l.period === 'once')
+        if (onceLimit && currentTotal > parseFloat(onceLimit.amount)) {
+          messages.push(`Превышение разового лимита на наличный расчет: сумма ${formatRub(currentTotal)}, лимит ${formatRub(parseFloat(onceLimit.amount))}.`)
+        }
 
         const checks = [
           { label: 'квартал', period: 'quarter', rows: quarterResponse[0].results },

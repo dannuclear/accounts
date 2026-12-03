@@ -178,6 +178,7 @@ class PurchaseLimit(models.Model):
     class Period(models.TextChoices):
         QUARTER = "quarter", "Квартал"
         YEAR = "year", "Год"
+        ONCE = "once", "Разовый"
 
     id = models.AutoField(primary_key=True)
 

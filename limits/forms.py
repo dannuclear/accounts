@@ -16,6 +16,20 @@ from request.forms import ApplicantOrgNoChoiceField
 from request.models import Request
 
 
+def disable_formset_fields(formset):
+    for form in formset.forms:
+        for field in form.fields.values():
+            field.disabled = True
+        if isinstance(form, NestedFormsMixin):
+            nested_formsets = form.get_nested_formsets()
+        elif getattr(form, 'nested_formset_name', None):
+            nested_formsets = [getattr(form, form.nested_formset_name)]
+        else:
+            nested_formsets = []
+        for nested_formset in nested_formsets:
+            disable_formset_fields(nested_formset)
+
+
 class AttachmentType:
     # Аналитическая записка
     ANALYTICAL_NOTE = 0
@@ -234,7 +248,8 @@ class PurchaseJustificationForm(NestedFormsMixin, forms.ModelForm):
 
     @property
     def can_save(self):
-        return not self._has_requests
+        return not self.read_only
+        # return not self._has_requests
 
     def __init__(self, *args, user=None, read_only=False, **kwargs):
         super().__init__(*args, **kwargs)
@@ -259,6 +274,7 @@ class PurchaseJustificationForm(NestedFormsMixin, forms.ModelForm):
             self.fields['status'].queryset = Status.objects.filter(
                 pk__in=[2, 1]
             ).order_by('id')
+            self._read_only = self._read_only or (self.instance.status_id or 0) == 3
 
         elif is_user_in_group(user, ['Нормоконтроль', 'Специалист 075']):
             self.fields['status'].queryset = Status.objects.filter(
@@ -280,9 +296,8 @@ class PurchaseJustificationForm(NestedFormsMixin, forms.ModelForm):
             for name, field in self.fields.items():
                 if name != 'status':
                     field.disabled = True
-            for contractor_form in self.contractor_formset.forms:
-                for field in contractor_form.fields.values():
-                    field.disabled = True
+            for formset in self.get_nested_formsets():
+                disable_formset_fields(formset)
 
     def is_valid(self):
         if self.read_only:
