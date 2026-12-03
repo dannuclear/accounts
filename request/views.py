@@ -19,6 +19,7 @@ from prepayment.action_processor import addItem
 import math
 from num2words import num2words
 from main.helpers import is_user_in_group
+from main.utils import get_emp_num
 from main.models import Settings
 import decimal
 import os
@@ -104,11 +105,15 @@ class RequestCreateView(RequestEditMixin, CreateView):
 
         justification_id = get.get('purchaseJustificationId')
         if justification_id is not None:
-            justification = PurchaseJustification.objects.select_related('employee').get(pk=justification_id)
+            justification = PurchaseJustification.objects.get(pk=justification_id)
             if Request.objects.filter(purchase_justification=justification).exists():
                 raise RequestCreateError('Заявка с данным обоснованием, уже существует')
+            emp_num = get_emp_num(self.request.user)
+            applicant = Employee.objects.filter(empOrgNo=emp_num).first() if emp_num else None
+            if applicant is None:
+                raise RequestCreateError('Сотрудник для текущего пользователя не найден')
             obj.createDate = justification.approved_at or now
-            obj.applicant = justification.employee
+            obj.applicant = applicant
             obj.applicantPhone = justification.phone
             obj.purchase_justification = justification
             obj.issuedSum = (

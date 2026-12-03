@@ -1,11 +1,9 @@
 {% load widget_tweaks %}
-
 <div class="input-group input-group-sm">
   <span class="input-group-text">{{ label|default:'Контрагент:' }}</span>
   {{ field|add_class:'form-select-sm' }}
 </div>
-
-<script type="text/javascript">
+<script>
   $(document).ready(function () {
     $('#{{ field.id_for_label }}').select2({
       ajax: {

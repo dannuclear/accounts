@@ -118,15 +118,16 @@ GROUPING_TRUNC = {
 }
 
 
-def actual_purchase_amount_subquery(method=None):
-    queryset = (
-        AdvanceReportItem.objects
-        .filter(
-            prepayment__request__purchase_justification_id=OuterRef('justification_id'),
-            contractor_id=OuterRef('contractor_id'),
-            expenseSumRub__isnull=False,
-        )
+def actual_expenses_queryset():
+    return AdvanceReportItem.objects.filter(
+        prepayment__request__purchase_justification_id=OuterRef('justification_id'),
+        contractor_id=OuterRef('contractor_id'),
+        expenseSumRub__isnull=False,
     )
+
+
+def actual_purchase_amount_subquery(method=None):
+    queryset = actual_expenses_queryset()
     if method is not None:
         queryset = queryset.filter(purchase_method=method)
 
@@ -177,9 +178,15 @@ class PurchaseRegistryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
         purchase_method = request.query_params.get('purchase_method') or PurchaseLimit.Method.ALL
         if purchase_method not in PurchaseLimit.Method.values:
             raise ValidationError({'purchase_method': 'Unsupported purchase method.'})
+        contractor_id = request.query_params.get('contractor')
+        exclude_id = request.query_params.get('exclude_id')
 
         queryset = PurchaseJustificationContractor.objects.exclude(purchase_date__isnull=True)
 
+        if contractor_id:
+            queryset = queryset.filter(contractor_id=contractor_id)
+        if exclude_id:
+            queryset = queryset.exclude(id=exclude_id)
         if year:
             queryset = queryset.filter(purchase_date__year=year)
         if month_from:
@@ -188,22 +195,13 @@ class PurchaseRegistryViewSet(mixins.ListModelMixin, viewsets.GenericViewSet):
             queryset = queryset.filter(purchase_date__month__lte=month_to)
 
         trunc_func = GROUPING_TRUNC.get(grouping, TruncMonth)
-        limit_period = (
-            PurchaseLimit.Period.YEAR
-            if grouping == 'year'
-            else PurchaseLimit.Period.QUARTER
-        )
 
         actual_method = None if purchase_method == PurchaseLimit.Method.ALL else purchase_method
         actual_amount = Subquery(
             actual_purchase_amount_subquery(actual_method),
             output_field=DecimalField(),
         )
-        has_actual_expenses = AdvanceReportItem.objects.filter(
-            prepayment__request__purchase_justification_id=OuterRef('justification_id'),
-            contractor_id=OuterRef('contractor_id'),
-            expenseSumRub__isnull=False,
-        )
+        has_actual_expenses = actual_expenses_queryset()
         
         plan_amount = Case(
             When(

@@ -19,8 +19,10 @@
       {% include 'main/input_group.html' with field=form.name label='Обобщённое название:' %}
     </div>
 
+    <div class="col-12 contractor-limit-alert alert alert-danger py-1 mb-0 d-none"></div>
+
     <div class="col-12">
-      {% include 'shared/formset.html' with formset=form.request_formset title='Заявки wp07p' add_label='Добавить заявку wp07p' bg_color='#868f79' form_template='purchaseJustification/contractor/request/form.html' %}
+      {% include 'shared/formset.html' with formset=form.request_formset title='Заявки wp07p' add_label='Добавить заявку wp07p' bg_color='#6d95ca' form_template='purchaseJustification/contractor/request/form.html' %}
     </div>
 
     <div class="col-12">

@@ -260,7 +260,7 @@ class PurchaseJustificationForm(NestedFormsMixin, forms.ModelForm):
                 pk__in=[2, 1]
             ).order_by('id')
 
-        elif is_user_in_group(user, ['Нормоконтроль']):
+        elif is_user_in_group(user, ['Нормоконтроль', 'Специалист 075']):
             self.fields['status'].queryset = Status.objects.filter(
                 pk__in=[3, 4]
             ).order_by('id')

@@ -1,131 +1,157 @@
-{% extends "main/base.html" %}
+{% extends 'main/base.html' %}
 {% load widget_tweaks %}
 {% load prepayment_extras %}
 {% block title %}
   Обоснование на приобретение
 {% endblock %}
-
 {% block content %}
   {% with read_only=form.read_only %}
     <form method="post" class="container-fluid">
       {% csrf_token %}
-
       {% url "purchase_justifications" as back_url %}
-      {% include "main/save_cancel.html" with path=back_url renderSave=form.can_save %}
+      {% include 'main/save_cancel.html' with path=back_url renderSave=form.can_save %}
       {{ form.errors }}
       <input id="action" type="hidden" name="action" />
-
       <div class="col-12 border rounded p-1 mt-1">
         <div class="row g-1">
           <div class="col-xl-4 col-md-4 text-center">
             <h4 class="m-0">Обоснование на приобретение ТМЦ</h4>
           </div>
-
           <div class="col-xl-2 col-md-2">
             <div class="input-group input-group-sm">
               <span class="input-group-text">№</span>
-              <input type="text" class="mb-0 form-control form-control-sm text-center" value="{{ form.instance.num|default_if_none:"-" }}" disabled />
+              <input type="text"
+                     class="mb-0 form-control form-control-sm text-center"
+                     value="{{ form.instance.num|default_if_none:"-" }}"
+                     disabled />
             </div>
           </div>
-
           <div class="col-xl-2 col-md-2">
             <div class="input-group input-group-sm">
               <span class="input-group-text">От</span>
-              <input type="text" class="text-center mb-0 form-control form-control-sm" value="{{ form.instance.justification_date|default_if_none:"" }}" disabled />
+              <input type="text"
+                     class="text-center mb-0 form-control form-control-sm"
+                     value="{{ form.instance.justification_date|default_if_none:"" }}"
+                     disabled />
             </div>
           </div>
-
-          <div class="col-xl-2 col-md-2 ms-auto">
-            {% include "main/input_group.html" with field=form.status inputClass="text-center form-select" read_only=form.has_requests %}
-          </div>
+          <div class="col-xl-2 col-md-2 ms-auto">{% include 'main/input_group.html' with field=form.status inputClass='text-center form-select' read_only=form.has_requests %}</div>
         </div>
       </div>
-
       <div class="row g-1 pt-1">
-        <div class="col-2">
-          {% include "integration/employee/select.html" with field=form.employee %}
-        </div>
-
+        <div class="col-2">{% include 'integration/employee/select.html' with field=form.employee %}</div>
         <div class="col-3">
           <div class="input-group input-group-sm">
             <span class="input-group-text">ФИО</span>
-            <input type="text" class="text-center form-control employee-fio" value="{{ form.instance.employee.pfnSurname|add:" "|add:form.instance.employee.pfnName|add:" "|add:form.instance.employee.pfnPatronymic|default_if_none:"" }}" disabled />
+            <input type="text"
+                   class="text-center form-control employee-fio"
+                   value="{{ form.instance.employee.pfnSurname|add:" "|add:form.instance.employee.pfnName|add:" "|add:form.instance.employee.pfnPatronymic|default_if_none:"" }}"
+                   disabled />
           </div>
         </div>
-
         <div class="col-2">
           <div class="input-group input-group-sm">
             <span class="input-group-text">Подр.</span>
-            <input type="text" class="text-center form-control employee-div" value="{{ form.instance.employee.divNo|zfill:3|default_if_none:"" }}" disabled />
+            <input type="text"
+                   class="text-center form-control employee-div"
+                   value="{{ form.instance.employee.divNo|zfill:3|default_if_none:"" }}"
+                   disabled />
           </div>
         </div>
-
         <div class="col-5">
           <div class="input-group input-group-sm">
             <span class="input-group-text">Должность</span>
-            <input type="text" class="text-center form-control employee-prof" value="{{ form.instance.employee.profName|default_if_none:"" }}" disabled />
+            <input type="text"
+                   class="text-center form-control employee-prof"
+                   value="{{ form.instance.employee.profName|default_if_none:"" }}"
+                   disabled />
           </div>
         </div>
-        <div class="col-5">
-          {% include "main/input_group.html" with field=form.phone label="Телефон:" labelStyle="width: 150px" %}
-        </div>
-        <div class="col-5">
-          {% include "main/input_group.html" with field=form.acquisition_method label="Способ приобретения:" %}
-        </div>
+        <div class="col-5">{% include 'main/input_group.html' with field=form.phone label='Телефон:' labelStyle='width: 150px' %}</div>
+        <div class="col-5">{% include 'main/input_group.html' with field=form.acquisition_method label='Способ приобретения:' %}</div>
         <div class="col-2">
-          <input id="total-amount" class="text-center form-control form-control-sm" readonly disabled />
+          <input id="total-amount"
+                 class="text-center form-control form-control-sm"
+                 readonly
+                 disabled />
         </div>
       </div>
-
       <div class="row g-1 pt-1">
-        <div class="col-9">
-          {% include "main/input_group.html" with field=form.justification_text label="Текст обоснования:" labelStyle="width: 150px" %}
-        </div>
+        <div class="col-9">{% include 'main/input_group.html' with field=form.justification_text label='Текст обоснования:' labelStyle='width: 150px' %}</div>
         <div class="col-3 d-flex align-items-center justify-content-center">
           <div class="form-check">
             {{ form.no_annual_demand_splitting|add_class:"form-check-input" }}
-            <label class="form-check-label" for="{{ form.no_annual_demand_splitting.id_for_label }}">Отсутствие дробления общей годовой потребности</label>
+            <label class="form-check-label"
+                   for="{{ form.no_annual_demand_splitting.id_for_label }}">Отсутствие дробления общей годовой потребности</label>
           </div>
         </div>
-        <div class="col-12">
-          {% include "main/input_group.html" with field=form.comment label="Комментарий:" labelStyle="width: 150px" %}
-        </div>
+        <div class="col-12">{% include 'main/input_group.html' with field=form.comment label='Комментарий:' labelStyle='width: 150px' %}</div>
       </div>
-
       <div class="row g-1 pt-1">
         <div class="col-12">
           <ul class="nav nav-tabs w-100" id="justificationTabs" role="tablist">
             <li class="nav-item" role="presentation">
-              <button class="nav-link active h-100 me-1" id="tab-purchase" data-bs-toggle="tab" data-bs-target="#tab-content-purchase" type="button" role="tab" aria-controls="tab-content-purchase" aria-selected="true">Приобретение ТМЦ / Услуги</button>
+              <button class="nav-link active h-100 me-1"
+                      id="tab-purchase"
+                      data-bs-toggle="tab"
+                      data-bs-target="#tab-content-purchase"
+                      type="button"
+                      role="tab"
+                      aria-controls="tab-content-purchase"
+                      aria-selected="true">Приобретение ТМЦ / Услуги</button>
             </li>
             <li class="nav-item" role="presentation">
-              <button class="nav-link h-100 me-1" id="tab-price-analysis" data-bs-toggle="tab" data-bs-target="#tab-content-price-analysis" type="button" role="tab" aria-controls="tab-content-price-analysis" aria-selected="false">Анализ цен</button>
+              <button class="nav-link h-100 me-1"
+                      id="tab-price-analysis"
+                      data-bs-toggle="tab"
+                      data-bs-target="#tab-content-price-analysis"
+                      type="button"
+                      role="tab"
+                      aria-controls="tab-content-price-analysis"
+                      aria-selected="false">Анализ цен</button>
+            </li>
+            <li class="nav-item" role="presentation">
+              <button class="nav-link h-100 me-1"
+                      id="tab-attachments"
+                      data-bs-toggle="tab"
+                      data-bs-target="#tab-content-attachments"
+                      type="button"
+                      role="tab"
+                      aria-controls="tab-content-attachments"
+                      aria-selected="false">Вложения</button>
             </li>
           </ul>
-
-          <div class="tab-content border rounded-bottom p-1" id="justificationTabsContent">
-            <div class="tab-pane fade show active" id="tab-content-purchase" role="tabpanel" aria-labelledby="tab-purchase">
+          <div class="tab-content border rounded-bottom p-1"
+               id="justificationTabsContent">
+            <div class="tab-pane fade show active"
+                 id="tab-content-purchase"
+                 role="tabpanel"
+                 aria-labelledby="tab-purchase">
               <div class="row g-1">
-                <div class="col-12">
-                  {% include "shared/formset.html" with formset=form.contractor_formset title="Контрагенты" add_label="Добавить контрагента" bg_color="#b4bca9" form_template="purchaseJustification/contractor/form.html" %}
-                </div>
-
-                <div class="col-12">
-                  <input type="file" id="attachment-file-input" class="d-none" />
-                  {% include "shared/formset.html" with formset=form.attachment_formset title="Вложения по обоснованию" add_label="Добавить вложение" bg_color="#b4bca9" form_template="purchaseJustification/attachment/form.html" %}
-                </div>
+                <div class="col-12">{% include 'shared/formset.html' with formset=form.contractor_formset title='Контрагенты' add_label='Добавить контрагента' bg_color='#b4bca9' form_template='purchaseJustification/contractor/form.html' %}</div>
               </div>
             </div>
-
-            <div class="tab-pane fade" id="tab-content-price-analysis" role="tabpanel" aria-labelledby="tab-price-analysis">
+            <div class="tab-pane fade"
+                 id="tab-content-price-analysis"
+                 role="tabpanel"
+                 aria-labelledby="tab-price-analysis">
               <div class="row g-1">
                 {% for contractor_form in form.contractor_formset %}
                   {% if not contractor_form.DELETE.value %}
-                    <div class="col-12">
-                      {% include "purchaseJustification/contractor/priceAnalysis/form.html" with form=contractor_form read_only=read_only %}
-                    </div>
+                    <div class="col-12">{% include 'purchaseJustification/contractor/priceAnalysis/form.html' with form=contractor_form read_only=read_only %}</div>
                   {% endif %}
                 {% endfor %}
+              </div>
+            </div>
+            <div class="tab-pane fade"
+                 id="tab-content-attachments"
+                 role="tabpanel"
+                 aria-labelledby="tab-attachments">
+              <div class="row g-1">
+                <div class="col-12">
+                  <input type="file" id="attachment-file-input" class="d-none" />
+                  {% include 'shared/formset.html' with formset=form.attachment_formset title='Вложения по обоснованию' add_label='Добавить вложение' bg_color='#b4bca9' form_template='purchaseJustification/attachment/form.html' %}
+                </div>
               </div>
             </div>
           </div>
@@ -133,7 +159,6 @@
       </div>
     </form>
   {% endwith %}
-
   <script>
     const maxFileSize = 5 * 1048576
     const fileInput = $('#attachment-file-input')
@@ -157,11 +182,73 @@
       $('#total-amount').val(sum.toFixed(2))
     }
     
+    function formatRub(value) {
+      return Number(value).toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ₽'
+    }
+
+    function checkContractorLimit(block) {
+      const alertBox = block.find('.contractor-limit-alert')
+      const contractor = block.find('[name$="-contractor"]').first().val()
+      const purchaseDate = block.find('[name$="-purchase_date"]').first().val()
+      const token = Date.now()
+      block.data('limitCheckToken', token)
+      alertBox.addClass('d-none').empty()
+
+      if (!contractor || !purchaseDate) return
+
+      const [, month, year] = purchaseDate.split('.').map(Number)
+      const quarterStart = Math.floor((month - 1) / 3) * 3 + 1
+      const registryParams = {
+        contractor: contractor,
+        exclude_id: block.find('[name$="-id"]').first().val(),
+        format: 'json',
+      }
+      const registryUrl = "{% url 'purchase-registry-list' %}"
+
+      $.when(
+        $.get(registryUrl, { ...registryParams, grouping: 'quarter', year: year, monthFrom: quarterStart, monthTo: quarterStart + 2 }),
+        $.get(registryUrl, { ...registryParams, grouping: 'year', year: year }),
+        $.get("{% url 'purchase-limits-list' %}", { date: purchaseDate, format: 'json' })
+      ).done(function (quarterResponse, yearResponse, limitsResponse) {
+        if (block.data('limitCheckToken') !== token) return
+
+        const currentTotal = parseFloat(block.find('.contractor-total').val().replace(/,/g, '.')) || 0
+        const limits = limitsResponse[0].results
+        const messages = []
+
+        const checks = [
+          { label: 'квартал', period: 'quarter', rows: quarterResponse[0].results },
+          { label: 'год', period: 'year', rows: yearResponse[0].results },
+        ]
+        checks.forEach(function (check) {
+          const limit = limits.find(l => l.period === check.period)
+          if (!limit) return
+
+          const registeredAmount = check.rows.length ? parseFloat(check.rows[0].amount) : 0
+          const total = registeredAmount + currentTotal
+          const limitAmount = parseFloat(limit.amount)
+          if (total > limitAmount) {
+            messages.push(`Превышение лимита за ${check.label}: с учётом этого обоснования ${formatRub(total)}, лимит ${formatRub(limitAmount)}.`)
+          }
+        })
+
+        if (messages.length) {
+          alertBox.text(messages.join(' ')).removeClass('d-none')
+        }
+      }).fail(function () {
+        if (block.data('limitCheckToken') !== token) return
+        alertBox.text('Не удалось проверить лимиты по реестру закупок.').removeClass('d-none')
+      })
+    }
+
     $(document).ready(function () {
       $('.datepeeker').datepicker()
       $('.purchase-datepeeker').datepicker({
           minDate: -4,
-          maxDate: 14
+          maxDate: 14,
+          onSelect: function () {
+            $(this).trigger('change')
+          }
       })
 
       // Вкладки «Контрагенты» / «Аналитическая записка». Добавление и удаление
@@ -215,7 +302,11 @@
         updateContractorTotal(block)
         updateTotalAmount()
       })
-    
+
+      $(document).on('change', '.contractor-block [name$="-contractor"], .contractor-block [name$="-purchase_date"], .contractor-block .contractor-total', function (e) {
+        checkContractorLimit($(e.currentTarget).closest('div.contractor-block'))
+      })
+
       $('div.contractor-block').each(function () {
         const $block = $(this)
         updateContractorTotal($block)

@@ -83,7 +83,8 @@ class EmployeeNumberFilter(BaseFilterBackend):
     def build_q(self, request, view):
         """Q или None (тогда queryset.none())."""
         emp_num = self.get_emp_num(request)
-        if emp_num is None:
+        emp_num = emp_num.lstrip('0') if emp_num else None
+        if not emp_num:
             return None
         field = getattr(view, 'emp_num_field', 'empNum')
         lookup = getattr(view, 'emp_num_lookup', 'endswith')
